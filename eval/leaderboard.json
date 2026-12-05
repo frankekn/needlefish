@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-28",
+  "updated": "2026-12-05",
   "baseline": "results/2026-09-06-codex-gpt56-terra-xhigh-x3.json",
   "lanes": [
     {
@@ -183,6 +183,14 @@
       "name": "Inkling 2 Mini",
       "runner": "pi",
       "model": "inkling-2-mini",
+      "effort": "high",
+      "status": "Candidate"
+    },
+    {
+      "report": "results/2026-12-05-public87-qwen4-35b-a3b-high-x3.json",
+      "name": "Qwen4-35B-A3B",
+      "runner": "pi",
+      "model": "qwen4-35b-a3b",
       "effort": "high",
       "status": "Candidate"
     }
