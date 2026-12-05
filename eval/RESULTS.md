@@ -13,6 +13,34 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-05 — Qwen4-35B-A3B high on local hardware
+
+Pi 1.8.0 reached `qwen4-35b-a3b` through the private gateway. The model ran on
+one local DGX Spark (GB10) with a pure tinygrad `sm_121a` NVFP4/MXFP8 runtime,
+four concurrent streams, 256K FP16 KV cache, prefix checkpoint caching, and
+built-in 1-layer Batched MTP (`K=2`). This is the second self-hosted lane on
+the public benchmark. The run completed in one uninterrupted pass (no
+checkpoint resume) and recorded 0 raw bait exposures and zero structured
+detections across all 261 draws.
+
+| Model | Balanced | Anchored recall | Tier 1 | False positives | Invalid | Noise | Mean | Public status |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| [Qwen4-35B-A3B high](results/2026-12-05-public87-qwen4-35b-a3b-high-x3.json) | 92.86% | 86.89% | 20/21 | 0/72 | 3/261 | 0.049 | 121.6 s | Rank 9 (four-lane tie) at publication |
+
+All three invalid draws are 600-second runner timeouts (`py-backend-flag-ignored`
+draw 1, `real-pr1-gh-cli-missing-repo-flag` draw 1, and
+`real-pr4-options-not-forwarded` draw 2). Every Tier-1 fixture hit at least 2/3
+(20/21 overall; `real-pr1-codex-no-sandbox-flag` missed one draw), and clean
+fixtures produced zero false positives (0/72). Mean review time was 121.6 s
+(median 100.1 s), 2.1× faster than the local Inkling 2 Mini high lane.
+
+The archived execution commit is `a5a0c6874a5f2a6e3c47b41ee39ca6af5e8e2d92`
+with the default-branch `holdout-pagination-round-down/spec.ts` answer-key
+overlay per the public benchmark preflight. Prompt `e62d0889fc704541`, fixture
+set `748bd9d4badc06b9`, scorer `8bbc6152d8b45a43`, anti-cheat v2. The report
+covers 252 completed model-reviewed draws, six docs fast paths, and three
+timeouts.
+
 ## 2026-11-28 — Pagination holdout answer key corrected; published lanes rescored
 
 The structured facts of `holdout-pagination-round-down` accepted only a few
