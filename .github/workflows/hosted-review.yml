@@ -27,8 +27,9 @@ jobs:
       pr_number: ${{ inputs.pr_number || inputs.pr }}
       recheck: ${{ inputs.recheck || false }}
       runner: codex
-      # Self-hosted lane via CLIProxyAPI (frank_infra x64-review pool); eval #172.
-      model: deepseek-v4.1-flash
+      # Self-hosted lane via CLIProxyAPI (frank_infra x64-review pool). The `needlefish`
+      # route owns provider order and failover; change the order there, not here.
+      model: ${{ vars.NEEDLEFISH_MODEL || 'needlefish' }}
       codex_reasoning_effort: high
       codex_proxy_base_url: ${{ vars.CODEX_PROXY_BASE_URL }}
       codex_proxy_required: true
