@@ -37,7 +37,7 @@ test("manual review delegates to the local workflow and supports reconciliation 
   assert.match(manual.jobs.review.with.pr_number, /inputs.pr_number \|\| inputs.pr/);
 });
 
-test("review pins no Needlefish-side model fallback; the proxy route owns failover", () => {
+test("review pins no workflow-side model fallback", () => {
   const review = parse(readFileSync(".github/workflows/review.yml", "utf8"));
   const step = review.jobs.review.steps.find((s) => s.name === "Needlefish review");
   assert.equal(Object.hasOwn(step.env, "NEEDLEFISH_MODEL_FALLBACKS"), false);
