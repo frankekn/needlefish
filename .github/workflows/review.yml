@@ -35,7 +35,7 @@ on:
         description: "Codex reasoning effort: medium, high, or xhigh"
         required: false
       codex_proxy_base_url:
-        description: Optional CLIProxyAPI base URL for Codex
+        description: Optional proxy base URL for Codex
         required: false
       codex_proxy_required:
         description: Prohibit Codex OAuth fallback
@@ -83,7 +83,7 @@ on:
         type: string
         required: false
       codex_proxy_base_url:
-        description: Optional CLIProxyAPI base URL for Codex
+        description: Optional proxy base URL for Codex
         type: string
         required: false
       codex_proxy_required:
@@ -102,7 +102,7 @@ on:
         required: false
     secrets:
       codex_proxy_api_key:
-        description: CLIProxyAPI credential for Codex
+        description: Proxy credential for Codex
         required: false
 
 permissions:
@@ -329,11 +329,7 @@ jobs:
           PR_HEAD_SHA: ${{ steps.refs.outputs.head }}
           PR_NUM: ${{ inputs.pr_number || github.event.inputs.pr_number || github.event.pull_request.number }}
           NEEDLEFISH_RUNNER_INPUT: ${{ inputs.runner || github.event.inputs.runner || 'codex' }}
-          # Self-hosted default lane comes from repo variables (NEEDLEFISH_MODEL=needlefish, a
-          # CLIProxyAPI route). Hosted runs still pass explicit inputs.
           NEEDLEFISH_MODEL_INPUT: ${{ inputs.model || github.event.inputs.model || vars.NEEDLEFISH_MODEL }}
-          # No NEEDLEFISH_MODEL_FALLBACKS: the CLIProxyAPI route `needlefish` owns provider
-          # order and failover. Change the order there, not here.
           NEEDLEFISH_TIMEOUT_MS_INPUT: ${{ inputs.timeout_ms || github.event.inputs.timeout_ms }}
           OPENCODE_IDLE_TIMEOUT_MS_INPUT: ${{ inputs.idle_timeout_ms || github.event.inputs.idle_timeout_ms }}
           CODEX_REASONING_EFFORT: ${{ inputs.codex_reasoning_effort || github.event.inputs.codex_reasoning_effort || vars.NEEDLEFISH_CODEX_REASONING_EFFORT }}
@@ -343,8 +339,6 @@ jobs:
           CODEX_PROXY_BASE_URL_INPUT: ${{ inputs.codex_proxy_base_url || vars.CODEX_PROXY_BASE_URL }}
           CODEX_PROXY_API_KEY_INPUT: ${{ (inputs.codex_proxy_base_url || vars.CODEX_PROXY_BASE_URL) && secrets.codex_proxy_api_key || '' }}
           NEEDLEFISH_CODEX_PROXY_REQUIRED_INPUT: ${{ inputs.codex_proxy_required && '1' || '' }}
-          # ubuntu-needlefish routes pi through the local CLIProxyAPI (ccp);
-          # credentials live in the proxy, provider registered in ~/.pi/agent/models.json.
           PI_PROVIDER: cliproxy
           PI_AUTH_MODE: proxy
           # npm-global bin is not on the runner service PATH.
