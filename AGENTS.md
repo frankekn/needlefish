@@ -13,6 +13,7 @@ Gate: `pnpm check && pnpm lint && pnpm test`. Lint and tests enforce layering, e
 - A target repo's only review policy is its bundled `agentsMd`. Never substitute a global `AGENTS.md`, `~/.codex/*`, or CLI-injected files.
 - Production model CLIs run without process-level sandbox or permission flags on trusted self-hosted runners, on purpose. Do not restore those flags, and do not weaken what replaces them: the throwaway clone, token stripping, fixed `HEAD`, and post-run mutation check.
 - Do not implement `--fix` or multi-repo config unless explicitly requested. `--recheck` is a full re-review, never incremental verification.
+- Provider naming: **Command Code** is a separate subscription whose CLI command is `cmd`. It is not Codex, Claude Code, or a generic shell command. Keep it distinct from the OpenCode Go subscription when discussing DSH routes.
 
 ## Code rules
 
