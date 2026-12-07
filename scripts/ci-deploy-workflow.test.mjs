@@ -44,11 +44,15 @@ test("review pins no workflow-side model fallback", () => {
 });
 
 test("own-repo CI stays on a hosted runner with read-only permissions and no secrets", () => {
-  const ciSource = readFileSync(".github/workflows/ci.yml", "utf8");
-  const ci = parse(ciSource);
+  const ci = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
+  const job = ci.jobs["needlefish-ci"];
   assert.equal(ci.name, "needlefish-ci");
   assert.deepEqual(Object.keys(ci.jobs), ["needlefish-ci"]);
-  assert.equal(ci.jobs["needlefish-ci"]["runs-on"], "ubuntu-latest");
+  // Branch protection requires the check by this job name.
+  assert.equal(job.name, "needlefish-ci");
+  assert.equal(job["runs-on"], "ubuntu-latest");
   assert.deepEqual(ci.permissions, { contents: "read" });
-  assert.doesNotMatch(ciSource, /secrets\./);
+  assert.equal(job.permissions, undefined);
+  // Parsed values only, so comments may mention secrets and `secrets['X']` is still caught.
+  assert.doesNotMatch(JSON.stringify(ci), /\bsecrets\b/);
 });

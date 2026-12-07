@@ -5,8 +5,10 @@ import test from "node:test";
 
 test("the published CLI has no runtime dependencies", () => {
   const manifest = JSON.parse(readFileSync("package.json", "utf8"));
-  assert.deepEqual(manifest.dependencies ?? {}, {},
-    "Node built-ins come first; adding a runtime dependency means changing this test on purpose");
+  for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+    assert.deepEqual(manifest[field] ?? {}, {},
+      `Node built-ins come first; adding to ${field} means changing this test on purpose`);
+  }
 });
 
 test("every test file is one that scripts/test.mjs runs", () => {

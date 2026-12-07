@@ -96,6 +96,7 @@ for (const code of [
   'export const on = process.env.NEEDLEFISH_NO_RETRY === "1";',
   'export const off = process.env.NEEDLEFISH_NO_RETRY !== "1";',
   'export const on = process.env["NEEDLEFISH_NO_RETRY"] == "true";',
+  'export const on = "1" === process.env.NEEDLEFISH_NO_RETRY;',
 ]) {
   test(`boolean env flags must go through envFlagOn: ${code}`, async () => {
     for (const file of ["src/core/example.ts", "src/shared/example.ts", "eval/example.ts"]) {

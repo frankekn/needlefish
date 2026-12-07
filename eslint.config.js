@@ -12,10 +12,10 @@ const developmentImports = {
 
 // A NEEDLEFISH_* boolean flag is on only for "1". Hand-rolled comparisons drift
 // from that contract one call site at a time, so they must use envFlagOn.
-const envFlagComparisons = ["name", "value"].map((key) => ({
-  selector: `BinaryExpression[operator=/^[!=]==?$/][left.object.object.name="process"][left.object.property.name="env"][left.property.${key}=/^NEEDLEFISH_/][right.value=/^(?:0|1|true|false)$/]`,
+const envFlagComparisons = [["left", "right"], ["right", "left"]].flatMap(([env, literal]) => ["name", "value"].map((key) => ({
+  selector: `BinaryExpression[operator=/^[!=]==?$/][${env}.object.object.name="process"][${env}.object.property.name="env"][${env}.property.${key}=/^NEEDLEFISH_/][${literal}.value=/^(?:0|1|true|false)$/]`,
   message: 'Read NEEDLEFISH_* boolean flags through envFlagOn (src/shared/env.ts); only "1" is on.',
-}));
+})));
 
 function dependencyBoundary(files, forbiddenLayers = []) {
   const patterns = [developmentImports];
