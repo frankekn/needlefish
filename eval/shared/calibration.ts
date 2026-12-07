@@ -285,7 +285,7 @@ export interface AcceptanceResult {
 	readonly invalidNegatives: readonly { fixtureId: string; draw: number }[];
 }
 
-// Class R confirm tier and pooled false-positive allowance (AGENTS.md).
+// Class R confirm tier and pooled false-positive allowance. These constants are the rule.
 export const ACCEPT_MIN_DRAWS = 3;
 export const ACCEPT_MAX_FALSE_POSITIVES = 2;
 
