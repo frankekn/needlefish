@@ -143,7 +143,7 @@ function deepConcurrency(): number {
 // "0" must mean OFF, not "attach transcripts to results the local adapter
 // then serializes to disk".
 function evalTraceOn(): boolean {
-	return process.env.NEEDLEFISH_EVAL_TRACE === "1";
+	return envFlagOn("NEEDLEFISH_EVAL_TRACE");
 }
 
 async function mapLimit<T, R>(

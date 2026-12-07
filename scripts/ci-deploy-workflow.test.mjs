@@ -42,3 +42,13 @@ test("review pins no workflow-side model fallback", () => {
   const step = review.jobs.review.steps.find((s) => s.name === "Needlefish review");
   assert.equal(Object.hasOwn(step.env, "NEEDLEFISH_MODEL_FALLBACKS"), false);
 });
+
+test("own-repo CI stays on a hosted runner with read-only permissions and no secrets", () => {
+  const ciSource = readFileSync(".github/workflows/ci.yml", "utf8");
+  const ci = parse(ciSource);
+  assert.equal(ci.name, "needlefish-ci");
+  assert.deepEqual(Object.keys(ci.jobs), ["needlefish-ci"]);
+  assert.equal(ci.jobs["needlefish-ci"]["runs-on"], "ubuntu-latest");
+  assert.deepEqual(ci.permissions, { contents: "read" });
+  assert.doesNotMatch(ciSource, /secrets\./);
+});

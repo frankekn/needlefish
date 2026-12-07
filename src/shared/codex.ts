@@ -411,7 +411,7 @@ export function prepareEphemeralHome(
 	connectionAuth?: RunnerOptions["connectionAuth"],
 ): string | undefined {
 	connectionAuth?.assertCompatible(runner);
-	if (!connectionAuth && process.env.NEEDLEFISH_EPHEMERAL_HOME !== "1") return undefined;
+	if (!connectionAuth && !envFlagOn("NEEDLEFISH_EPHEMERAL_HOME")) return undefined;
 	// claude exemption: its credential lookup goes through the macOS Keychain
 	// tied to the real HOME; --no-session-persistence already blocks session
 	// writes. Keep real HOME under the flag.
