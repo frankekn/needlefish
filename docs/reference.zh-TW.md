@@ -6,7 +6,7 @@
 
 本機模式是唯讀的：Markdown 輸出到 stdout，不寫入 GitHub。
 
-已發布的 v0.4.11 請從 repo 根目錄執行，`--repo` 也請指定根目錄。
+已發布的 v0.4.12 請從 repo 根目錄執行，`--repo` 也請指定根目錄。
 v0.4.11 會將子目錄解析至 Git work-tree 根目錄，供檔案路徑、
 根目錄 `AGENTS.md` 與快取位置使用。
 
@@ -407,7 +407,7 @@ alias）。不做此步驟時，請用完整路徑呼叫：
 
 ## 狀態
 
-v0.4.11。唯讀。已提供:inline review comment、sticky 重審(跨 push 的
+v0.4.12。唯讀。已提供:inline review comment、sticky 重審(跨 push 的
 fresh／open／未再回報）、純文件 fast path（不呼叫模型）、same-head
 dedupe、hosted-runner repo inspection（best-effort AppArmor sysctl）、本地
 `--dry-run` bundle 預覽、機器可讀的 skip reason、非阻塞 scope callouts，以及

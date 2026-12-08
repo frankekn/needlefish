@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.12 — 2026-12-08
+
+- Runner output: a JSON answer whose strings quote a code-fence delimiter is
+  no longer cut at that delimiter. A fenced JSON answer now ends at the first
+  delimiter after the object closes, so the review pass completes instead of
+  failing with invalid or ambiguous JSON. Output that 0.4.11 accepted parses
+  to the same value (#319, #320).
+
 ## 0.4.11 — 2026-11-22
 
 - GitHub: scope automatic reconciliation retries to the active PR head and
