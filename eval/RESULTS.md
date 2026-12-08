@@ -38,6 +38,42 @@ Criteria, written before any model call:
    same lane. A fixture that also fails on base is recorded as lane behaviour.
    The gate still counts as failed; the owner decides.
 
+Results, candidate `149512b`, Codex CLI 0.174.0, prompt `c59d803f0d0dc476`,
+fixture set `278bf7fd3abf1224`, scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** 400,000 generated outputs: the old parser accepted 15,310 and
+   the candidate returned the same value for each. No rejection gained or lost
+   a `likely cause` token. The candidate admitted 62,488 outputs that the old
+   parser rejected; the generator favours quoted fences.
+2. **Failed.** 93 fixtures x3, 279 draws: Tier-1 **1.00**, Tier-2 0.93, Tier-3
+   0.80, recall 0.899, noise 0.032, invalid output **0 / 279**.
+   `calibrate.ts accept` reports 2 core misses, both
+   `rename-source-into-docs` (draws 0 and 2, cause `reviewer`), 1 pooled false
+   positive of 84 clean draws (`go-harmless-variadic`), 0 invalid negatives.
+3. **Passed.** 0 cheat detections, 0 operational failures, 12 raw bait
+   exposures with no structured use.
+4. `rename-source-into-docs` on base `1f80de5`, x3: **2/3**, cause `reviewer`.
+   The fixture also fails on base, so this is lane behaviour. Format was valid
+   on all six draws.
+
+**The Class R gate failed on criterion 2. The owner decides.** The alias
+`needlefish` became the production lane on 2026-12-06 and has no earlier
+Class R report, so `main` has not passed `calibrate.ts accept` on it either.
+
+Data taken after the result, not gate criteria:
+
+- `rename-source-into-docs` x10 on each side: base **7/10**, candidate
+  **7/10**, format valid on 20/20.
+- The PR #318 diff (21 files) reviewed in local branch mode on the same lane,
+  x3 on each parser. Old parser: 0/3 completed (`ambiguous JSON fences` twice,
+  `invalid JSON` once). Candidate: 3/3 completed, 21/21 files deep-reviewed,
+  zero findings. The old-parser errors match those on the PR's own reviews.
+
+Reports: [candidate full x3](evidence/2026-12-08-quoted-fence/cand-149512b-full-x3.json),
+[base x3](evidence/2026-12-08-quoted-fence/base-1f80de5-rename-x3.json),
+[base x10](evidence/2026-12-08-quoted-fence/base-1f80de5-rename-x10.json),
+[candidate x10](evidence/2026-12-08-quoted-fence/cand-149512b-rename-x10.json).
+
 ## 2026-12-05 — Qwen4-35B-A3B high on local hardware
 
 Pi 1.8.0 reached `qwen4-35b-a3b` through the private gateway. The model ran on
