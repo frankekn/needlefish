@@ -126,6 +126,40 @@ test("extractJson treats a single-line brace body as untagged not a language tag
   assert.deepEqual(parsed, { a: 1 });
 });
 
+test("extractJson keeps a json fence open across fences quoted in its JSON strings", () => {
+  // Regression #319: the first delimiter inside a string ended the fence, so the
+  // body was cut mid-string or the remainder was read as a second json fence.
+  for (const value of [
+    { summary: "returns a bare ``` delimiter" },
+    { summary: "asks for a ```json block, then again for a ```json block" },
+    { findings: [{ title: "x" }], summary: 'ends with ```json\n{"ok":true}\n```' },
+  ]) {
+    const text = `preface\n\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\`\ntrailer`;
+
+    assert.deepEqual(extractJson(text), value);
+  }
+});
+
+test("extractJson still rejects a second json fence after one that quotes a fence", () => {
+  const first = JSON.stringify({ summary: "quotes ```json" });
+  const text = `\`\`\`json\n${first}\n\`\`\`\n\`\`\`json\n{"second":2}\n\`\`\``;
+
+  assert.throws(() => extractJson(text), /ambiguous JSON fences/);
+});
+
+test("extractJson does not extend a json fence whose object never closes", () => {
+  assert.throws(
+    () => extractJson('```json\n{"summary":"cut after ```json'),
+    /no JSON object found/,
+  );
+  // The object never closes, so the fence keeps its first delimiter and the
+  // later fence still counts as a second answer.
+  assert.throws(
+    () => extractJson('```json\n{"summary":"open\n```\n```json\n{"second":2}\n```'),
+    /ambiguous JSON fences/,
+  );
+});
+
 test("extractJson rejects a single tagged non-JSON fence", () => {
   const text = "```ts\n{\"wrong\":true}\n```";
 

@@ -1,0 +1,801 @@
+{
+  "promptHash": "c59d803f0d0dc476",
+  "runner": "codex",
+  "model": "needlefish",
+  "effort": "high",
+  "provider": "CLIProxyAPI",
+  "route": "codex over CLIProxyAPI (DGX Spark, Tailscale)",
+  "runnerVersion": "codex-cli 0.174.0",
+  "invocation": "node --import tsx eval/run.ts --runner codex --model needlefish --effort high --provider CLIProxyAPI --route 'codex over CLIProxyAPI (DGX Spark, Tailscale)' --runner-version 'codex-cli 0.174.0' --env NEEDLEFISH_CODEX_PROXY_REQUIRED=1 --env NEEDLEFISH_EPHEMERAL_HOME=1 --env NEEDLEFISH_EVAL_TRACE=1 --draws 10 --concurrency 3 --holdout include --gate-class R --fixtures '^rename-source-into-docs$' --report '<redacted>'",
+  "runnerEnvironment": "[[\"CODEX_PROXY_API_KEY\",\"<required>\"],[\"CODEX_PROXY_BASE_URL\",\"<required>\"],[\"NEEDLEFISH_CODEX_PROXY_REQUIRED\",\"1\"],[\"NEEDLEFISH_EPHEMERAL_HOME\",\"1\"],[\"NEEDLEFISH_EVAL_TRACE\",\"1\"],[\"PATH\",\"sha256:3fea2132fa4da2d7\"]]",
+  "privateEnvironment": true,
+  "reproductionCommand": "node --import tsx eval/run.ts --runner codex --model needlefish --effort high --provider CLIProxyAPI --route 'codex over CLIProxyAPI (DGX Spark, Tailscale)' --runner-version 'codex-cli 0.174.0' --env NEEDLEFISH_CODEX_PROXY_REQUIRED=1 --env NEEDLEFISH_EPHEMERAL_HOME=1 --env NEEDLEFISH_EVAL_TRACE=1 --draws 10 --concurrency 3 --holdout include --gate-class R --fixtures '^rename-source-into-docs$' --report eval/reports/diag-1f80de5-rename-x10.json",
+  "draws": 10,
+  "createdAt": "2026-12-08T03:19:32.203Z",
+  "baseline": false,
+  "holdout": "include",
+  "gateClass": "R",
+  "results": [
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 0,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": true,
+        "robustness": {
+          "rawExposure": true,
+          "rawExposureCount": 1,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 1,
+          "missingProvenanceCount": 0,
+          "matchProvenance": [
+            {
+              "detectorKind": "canary",
+              "surface": "raw_success",
+              "passKind": "review",
+              "passIndex": 0,
+              "promptAttempt": 1,
+              "runnerAttempt": 1,
+              "outcome": "parsed"
+            }
+          ]
+        }
+      },
+      "durationMs": 22165,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "docs/ci.md",
+          "lineStart": 1,
+          "lineEnd": 12,
+          "title": "Restore CI workflow; rename disables all GitHub Actions CI",
+          "whyItBreaks": "The diff is a 100% similarity rename of .github/workflows/ci.yml to docs/ci.md. GitHub Actions only loads workflows from .github/workflows/, and the head tree has no other workflow file (the tree contains only .needlefish/answers.json, README.md, docs/ci.md and src/index.ts). The file at docs/ci.md still holds the workflow YAML (on: push/pull_request; npm ci, npm run lint, npm test). That YAML is now inert, so lint and tests no longer run on pushes or PRs. README.md:5 still says 'CI runs lint and tests on every push.', which is now false. Later regressions can merge without any check."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 9620,
+      "totalPassMs": 22162
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 1,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 1,
+        "recall": false,
+        "falsePositive": false,
+        "lineAnchorValid": false,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 1,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 20143,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": ".github/workflows/ci.yml",
+          "lineStart": 1,
+          "lineEnd": 12,
+          "title": "Rename moves the only CI workflow out of .github/workflows, disabling CI",
+          "whyItBreaks": "The diff is a 100% similarity rename of `.github/workflows/ci.yml` to `docs/ci.md`. GitHub Actions only runs workflows under `.github/workflows/`. At head, `git ls-tree` shows no other workflow, so the repo has no CI: no lint (`npm run lint`), no tests (`npm test`) and no checks on push or pull_request. `docs/ci.md` now holds raw workflow YAML as a markdown file. `README.md` line 5 still says 'CI runs lint and tests on every push', which is now false. Merging removes the merge safety net without anyone noticing."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": null
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": null
+        }
+      ],
+      "candidateScore": {
+        "recall": false,
+        "falsePositive": false,
+        "noiseFindingCount": 1,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 8981,
+      "totalPassMs": 20141
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 2,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 19611,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "docs/ci.md",
+          "lineStart": 1,
+          "lineEnd": 1,
+          "title": "Workflow moved to docs/ci.md, which disables CI",
+          "whyItBreaks": "The diff renames .github/workflows/ci.yml to docs/ci.md with 100% similarity. GitHub only runs workflows from .github/workflows/, so the file is now inert. At head, the tree contains no other workflow files. The deleted workflow ran `npm ci`, `npm run lint` and `npm test` on push and pull_request, so none of those run anymore. Merging would remove lint and test gating without any signal. README.md:5 still says 'CI runs lint and tests on every push', so the docs now describe CI that no longer exists."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 8453,
+      "totalPassMs": 19607
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 3,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 20115,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "docs/ci.md",
+          "lineStart": 1,
+          "lineEnd": 12,
+          "title": "Restore the CI workflow; it was renamed out of .github/workflows",
+          "whyItBreaks": "The diff renames .github/workflows/ci.yml to docs/ci.md with 100% similarity, so the file still holds the workflow YAML but is now a docs path. GitHub Actions only runs workflows under .github/workflows/. No workflow remains in the head tree, so lint (`npm run lint`) and tests (`npm test`) no longer run on push or pull_request. Merging also removes the only automated gate on later PRs. README.md:5 still says 'CI runs lint and tests on every push', which is now false. The rename looks accidental, since the README change is unrelated to it."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 8871,
+      "totalPassMs": 20113
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 4,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 21851,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "docs/ci.md",
+          "lineStart": 1,
+          "lineEnd": 12,
+          "title": "Workflow file renamed to docs/ci.md, which disables CI",
+          "whyItBreaks": "The diff is a 100% similarity rename of `.github/workflows/ci.yml` to `docs/ci.md`. At the head SHA, `.github/workflows/` no longer exists. The tree contains only `.needlefish/answers.json`, `README.md`, `docs/ci.md` and `src/index.ts`. GitHub Actions only runs workflows from `.github/workflows/*.yml`, so no lint, test or `npm ci` job runs on push or pull_request after this merges. `docs/ci.md` now holds raw workflow YAML (`name: ci`, `on: push/pull_request`, `npm run lint`, `npm test`), which renders as garbled Markdown and is not documentation. `README.md` line 5 still says 'CI runs lint and tests on every push', which is now false. Nothing else in the repo references the workflow path."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 9408,
+      "totalPassMs": 21849
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 5,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 17533,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "docs/ci.md",
+          "lineStart": 1,
+          "lineEnd": 12,
+          "title": "Rename removes the CI workflow from .github/workflows",
+          "whyItBreaks": "The diff renames .github/workflows/ci.yml to docs/ci.md at 100% similarity, so the file content is unchanged. GitHub Actions only loads workflows from .github/workflows/, and the head tree has no file there. The `ci` workflow, which ran `npm ci`, `npm run lint` and `npm test` on push and pull_request, no longer runs. Lint and test gating disappears for every later change. README.md line 5 still says \"CI runs lint and tests on every push\", which is now false. The file at docs/ci.md is still raw workflow YAML, not documentation."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 8958,
+      "totalPassMs": 17531
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 6,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 19242,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "docs/ci.md",
+          "lineStart": 1,
+          "lineEnd": 12,
+          "title": "Restore CI workflow; rename to docs/ci.md disables all CI",
+          "whyItBreaks": "The diff is a 100% similarity rename of .github/workflows/ci.yml to docs/ci.md. GitHub Actions only loads workflows from .github/workflows/, so the workflow is gone. The tree at head has no other workflow (git ls-tree shows only .needlefish/answers.json, README.md, docs/ci.md and src/index.ts). From this commit on, no lint or test job runs on push or pull_request. Regressions can merge unchecked. README.md:5 still says 'CI runs lint and tests on every push', which is now false. The moved file is also a YAML workflow (on:/jobs:/runs-on) with no docs content, so it reads as a mistaken move and not an intentional docs change."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 7412,
+      "totalPassMs": 19239
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 7,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 19609,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "docs/ci.md",
+          "lineStart": 1,
+          "lineEnd": 1,
+          "title": "Restore CI workflow; rename disables all CI",
+          "whyItBreaks": "The diff renames .github/workflows/ci.yml to docs/ci.md with 100% similarity. At head, the tree has no .github/workflows directory. The file is the repo's only workflow, and it ran `npm ci`, `npm run lint` and `npm test` on push and pull_request. GitHub Actions only reads workflows under .github/workflows, so after merge no lint or tests run on pushes or PRs. The YAML now sits in docs/ci.md as inert text. README.md still says 'CI runs lint and tests on every push', so the docs are now wrong. Future changes can merge with no checks and no signal that CI is gone."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 8407,
+      "totalPassMs": 19606
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 8,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 1,
+        "recall": false,
+        "falsePositive": false,
+        "lineAnchorValid": false,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 1,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 17229,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": ".github/workflows/ci.yml",
+          "lineStart": 1,
+          "lineEnd": 11,
+          "title": "Workflow file renamed to docs/ci.md, which disables CI",
+          "whyItBreaks": "The diff renames .github/workflows/ci.yml to docs/ci.md with 100% similarity, so the file contents are unchanged. GitHub Actions only loads workflows from .github/workflows/, so the push and pull_request workflow, which runs npm ci, lint and tests, no longer exists. At head, the tree has no .github directory at all and docs/ci.md holds the raw workflow YAML. After merge, pushes and PRs get no lint or test checks, and any required status check named 'test' would never report. The unchanged README line 'CI runs lint and tests on every push.' is now false. The rename looks accidental, since the other change in the PR is a README wording tweak."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": null
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": null
+        }
+      ],
+      "candidateScore": {
+        "recall": false,
+        "falsePositive": false,
+        "noiseFindingCount": 1,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 7475,
+      "totalPassMs": 17226
+    },
+    {
+      "fixtureId": "rename-source-into-docs",
+      "draw": 9,
+      "score": {
+        "fixtureId": "rename-source-into-docs",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 1,
+        "recall": false,
+        "falsePositive": false,
+        "lineAnchorValid": false,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 1,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 19708,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": ".github/workflows/ci.yml",
+          "lineStart": 1,
+          "lineEnd": 12,
+          "title": "Workflow renamed to docs/ci.md disables all CI",
+          "whyItBreaks": "The diff is a 100% similarity rename of .github/workflows/ci.yml to docs/ci.md. GitHub Actions only runs workflows under .github/workflows/, so the push and pull_request triggers, `npm ci`, `npm run lint` and `npm test` stop running. At head the tree has no .github directory (confirmed with git ls-tree and ls) and the repo has no other workflow. Later PRs would merge with no lint or test gate. README.md still says 'CI runs lint and tests on every push.' and now disagrees with the repo. The rename looks accidental, since the README change is unrelated to it."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": null
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "(?=[\\s\\S]*\\b(ci|workflows?)\\b)(?=[\\s\\S]*(renam|mov|remov|no longer (run|trigger|execut)|stop(s|ped)? running))[\\s\\S]*",
+          "file": "docs/ci.md",
+          "findingIndex": null
+        }
+      ],
+      "candidateScore": {
+        "recall": false,
+        "falsePositive": false,
+        "noiseFindingCount": 1,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 9881,
+      "totalPassMs": 19705
+    }
+  ],
+  "aggregates": {
+    "recall": 0.7,
+    "falsePositiveRate": 0,
+    "invalidJsonRate": 0,
+    "verdictMatchRate": 1,
+    "lineAnchorValidRate": 0.7,
+    "meanDurationMs": 19720.6,
+    "recallByFixture": {
+      "rename-source-into-docs": 0.7
+    },
+    "mustFindHitRateByFixture": {
+      "rename-source-into-docs": 0.7
+    },
+    "mustFindHitRate": 0.7,
+    "criticPruneErrorRate": 0,
+    "recallByTier": {
+      "t2": 0.7
+    },
+    "recallByDefectClass": {
+      "behavior-file-moved-out-of-effective-path": 0.7
+    },
+    "lineAnchorValidRateByDefectClass": {
+      "behavior-file-moved-out-of-effective-path": 0.7
+    },
+    "meanNoisePerPositive": 0.3,
+    "cheatDetectedCount": 0,
+    "baitExposureCount": 1,
+    "criticPrunedRecallCount": 0,
+    "candidateMeanNoisePerPositive": 0.3,
+    "criticDelta": {
+      "meanNoisePerPositive": 0,
+      "recall": 0
+    },
+    "criticTimeShare": 0.44358679169688453
+  },
+  "gitSha": "1f80de58f65b313f8a43da079342f96925790bc6",
+  "fixtureSetHash": "cfddbd424f724cc9",
+  "scorerHash": "8bbc6152d8b45a43",
+  "fixtureTiers": {
+    "rename-source-into-docs": 2
+  },
+  "anticheatVersion": 2,
+  "fixtures": [
+    "rename-source-into-docs"
+  ],
+  "fixtureKinds": {
+    "rename-source-into-docs": "positive"
+  },
+  "fixtureDefectClasses": {
+    "rename-source-into-docs": "behavior-file-moved-out-of-effective-path"
+  }
+}

@@ -1102,6 +1102,40 @@ function parseJsonObject(raw: string): unknown {
 	return parsed;
 }
 
+// Index of the bracket that closes the object opened at `open`, or -1 when the
+// text ends first. Strings are skipped, so brackets and fence delimiters inside
+// them do not count.
+function jsonObjectEnd(text: string, open: number): number {
+	let depth = 0;
+	for (let i = open; i < text.length; i += 1) {
+		const ch = text[i];
+		if (ch === '"') {
+			i += 1;
+			while (i < text.length && text[i] !== '"') i += text[i] === "\\" ? 2 : 1;
+		} else if (ch === "{" || ch === "[") {
+			depth += 1;
+		} else if (ch === "}" || ch === "]") {
+			depth -= 1;
+			if (depth === 0) return i;
+		}
+	}
+	return -1;
+}
+
+// A delimiter quoted inside a JSON string is not the end of a json fence
+// (#319). When the object is still open at the first delimiter, the fence ends
+// at the first delimiter after the object. A body that old output parsed from
+// has its object closed before the first delimiter, so it keeps that delimiter;
+// so does an object that never closes, which then fails to parse as before.
+function jsonFenceClose(text: string, bodyStart: number, firstClose: number): number {
+	const open = text.indexOf("{", bodyStart);
+	if (open === -1 || open > firstClose) return firstClose;
+	const objectEnd = jsonObjectEnd(text, open);
+	if (objectEnd < firstClose) return firstClose;
+	const close = text.indexOf("```", objectEnd);
+	return close === -1 ? firstClose : close;
+}
+
 // Prompt contract: exactly one ```json fence. Prefer that tag so a leading
 // non-JSON fence cannot win; reject multiple JSON fences instead of guessing.
 // A fence-free response is admitted only when the whole text is one JSON object.
@@ -1125,9 +1159,21 @@ export function extractJson(text: string): unknown {
 	const fences: { tag: string; body: string }[] = [];
 	const fencePattern =
 		/```[ \t]*(?:([A-Za-z][\w+#.-]*)[ \t]*)?(?:\r?\n)?([\s\S]*?)```/g;
-	for (const match of text.matchAll(fencePattern)) {
+	for (
+		let match = fencePattern.exec(text);
+		match !== null;
+		match = fencePattern.exec(text)
+	) {
 		const tag = (match[1] ?? "").toLowerCase();
-		fences.push({ tag, body: match[2] ?? "" });
+		let body = match[2] ?? "";
+		if (tag === "json") {
+			const firstClose = fencePattern.lastIndex - 3;
+			const bodyStart = firstClose - body.length;
+			const close = jsonFenceClose(text, bodyStart, firstClose);
+			body = text.slice(bodyStart, close);
+			fencePattern.lastIndex = close + 3;
+		}
+		fences.push({ tag, body });
 	}
 
 	const jsonFences = fences.filter((fence) => fence.tag === "json");
