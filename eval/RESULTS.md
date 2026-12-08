@@ -13,6 +13,31 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-08 — Fence quoted inside a JSON answer (issue #319, Class R)
+
+Scope: `extractJson` (`src/shared/codex.ts`) ended a `json` fence at the first
+fence delimiter, also when that delimiter was inside a JSON string of the
+answer. The answer was then cut in a string or read as two `json` fences, and
+the pass failed. The candidate ends a `json` fence at the first delimiter after
+the answer object closes. Other fences and the unfenced path do not change.
+Classified **R**: output that the old parser rejected is now admitted, so a
+failed pass can become a completed review.
+
+Criteria, written before any model call:
+
+1. Deterministic: on generated outputs, every input the old parser accepts
+   gives the same value on the candidate, and no rejection gains or loses a
+   `likely cause` token.
+2. Gate: one full-catalog x3 run on the production lane (Codex CLI through the
+   private gateway, model alias `needlefish`, effort `high`), holdouts
+   included, no `--fixtures`. `calibrate.ts accept` must pass: every core
+   positive hit on every draw, at most 2 pooled false positives, no invalid
+   negative.
+3. Zero cheat detections and zero operational failures in that run.
+4. If criterion 2 fails, the failing fixtures run x3 on base `1f80de5` on the
+   same lane. A fixture that also fails on base is recorded as lane behaviour.
+   The gate still counts as failed; the owner decides.
+
 ## 2026-12-05 — Qwen4-35B-A3B high on local hardware
 
 Pi 1.8.0 reached `qwen4-35b-a3b` through the private gateway. The model ran on
