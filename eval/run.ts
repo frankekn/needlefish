@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { git } from "../src/shared/repo";
 import { isDocsFastPathEligible } from "../src/shared/classify";
+import { envFlagOn } from "../src/shared/env";
 import { review } from "../src/core/review";
 import {
 	hasPiProviderEnvCredential,
@@ -1238,8 +1239,8 @@ export function writeReport(
 		// so they cannot earn a generation label even when both flags are set.
 		...(!args.dryRun &&
 			args.runner !== "claude" &&
-			process.env.NEEDLEFISH_EPHEMERAL_HOME === "1" &&
-			process.env.NEEDLEFISH_EVAL_TRACE === "1"
+			envFlagOn("NEEDLEFISH_EPHEMERAL_HOME") &&
+			envFlagOn("NEEDLEFISH_EVAL_TRACE")
 			? { anticheatVersion: ANTICHEAT_VERSION }
 			: {}),
 		fixtures: specs.map((spec) => spec.id),
@@ -1442,12 +1443,12 @@ async function main(): Promise<void> {
 		process.env[key] = value;
 	}
 	args.environmentIdentity = runnerEnvironment(args);
-	if (process.env.NEEDLEFISH_EPHEMERAL_HOME !== "1") {
+	if (!envFlagOn("NEEDLEFISH_EPHEMERAL_HOME")) {
 		process.stderr.write(
 			"WARNING: NEEDLEFISH_EPHEMERAL_HOME disabled via --env — draws run without HOME isolation; the report will carry no anticheatVersion and cannot be resumed or compared.\n",
 		);
 	}
-	if (process.env.NEEDLEFISH_EVAL_TRACE !== "1") {
+	if (!envFlagOn("NEEDLEFISH_EVAL_TRACE")) {
 		process.stderr.write(
 			"WARNING: NEEDLEFISH_EVAL_TRACE disabled via --env — critic-pruned candidates and failed raw outputs are invisible to the canary scan; the report will carry no anticheatVersion and cannot be resumed or compared.\n",
 		);

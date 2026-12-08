@@ -150,3 +150,29 @@ test("headLinesInPatch consumes hunks by declared counts so an added '++ ' line 
   assert.equal(anchorableIn(ranges, "early.ts", 61), true);
   assert.equal(anchorableIn(ranges, "late.ts", 61), false);
 });
+
+test("headLinesInPatch counts unprefixed blank context lines (diff.suppressBlankEmpty)", () => {
+  // With `diff.suppressBlankEmpty=true` git writes an empty context line with
+  // no leading space. It still consumes one old and one new line. A parser
+  // that ends or abandons the hunk there loses the file's later hunk, or
+  // reads the added `++ b/ghost.ts` line as a file header.
+  const patch = [
+    "diff --git a/a.ts b/a.ts",
+    "--- a/a.ts",
+    "+++ b/a.ts",
+    "@@ -1,4 +1,4 @@",
+    " top",
+    "",
+    "-old",
+    "+++ b/ghost.ts",
+    "",
+    "@@ -20 +20 @@",
+    "-q",
+    "+r",
+  ].join("\n");
+
+  assert.deepEqual(
+    [...headLinesInPatch(patch)],
+    [["a.ts", [[1, 4], [20, 20]]]],
+  );
+});

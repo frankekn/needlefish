@@ -92,6 +92,37 @@ test("architecture permits downward type and literal dynamic imports", async () 
   }
 });
 
+for (const code of [
+  'export const on = process.env.NEEDLEFISH_NO_RETRY === "1";',
+  'export const off = process.env.NEEDLEFISH_NO_RETRY !== "1";',
+  'export const on = process.env["NEEDLEFISH_NO_RETRY"] == "true";',
+  'export const on = "1" === process.env.NEEDLEFISH_NO_RETRY;',
+]) {
+  test(`boolean env flags must go through envFlagOn: ${code}`, async () => {
+    for (const file of ["src/core/example.ts", "src/shared/example.ts", "eval/example.ts"]) {
+      assert.ok((await boundaryMessages(file, code)).length > 0, file);
+    }
+  });
+}
+
+test("value-carrying NEEDLEFISH_* reads and the envFlagOn helper stay legal", async () => {
+  for (const code of [
+    'export const isClaude = process.env.NEEDLEFISH_RUNNER === "claude";',
+    'export const raw = process.env.NEEDLEFISH_REVIEW_TIMEOUT_MS;',
+    'export const envFlagOn = (name: string) => process.env[name] === "1";',
+  ]) {
+    for (const file of ["src/shared/example.ts", "eval/example.ts"]) {
+      assert.deepEqual(await boundaryMessages(file, code), [], file);
+    }
+  }
+});
+
+test("an inline suppression comment does not silence a rule", async () => {
+  const code = "// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport type Value = any;";
+  const [result] = await eslint.lintText(code, { filePath: resolve(root, "src/shared/example.ts") });
+  assert.ok(result.messages.some(({ ruleId, severity }) => ruleId === "@typescript-eslint/no-explicit-any" && severity === 2));
+});
+
 test("architecture exemptions leave ordinary TypeScript lint rules enabled", async () => {
   for (const file of ["src/shared/example.test.ts", "src/shared/example-test-fixtures.ts"]) {
     const [result] = await eslint.lintText("export type Value = any;", { filePath: resolve(root, file) });

@@ -55,6 +55,7 @@ const testEnv = {
   NEEDLEFISH_RUNNER_TIMEOUT_GRACE_MS: process.env.NEEDLEFISH_RUNNER_TIMEOUT_GRACE_MS ?? "100",
 };
 
+// Concurrency stays 1: tests stub external CLIs through PATH and shared temp state.
 const result = spawnSync(process.execPath, ["--test", "--test-concurrency=1", "--import", "tsx", ...files], {
   env: testEnv,
   stdio: "inherit",

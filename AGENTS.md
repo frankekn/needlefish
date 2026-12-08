@@ -1,113 +1,44 @@
-# PROJECT KNOWLEDGE BASE
+# Needlefish
 
-Frank owns this. Keep replies and docs terse unless formal prose is requested.
+Strict TypeScript PR review CLI. Isolated model runners produce findings, a critic prunes them, and the verdict is derived deterministically from validated findings. Frank owns this; keep replies and docs terse.
 
-## OVERVIEW
+Gate: `pnpm check && pnpm lint && pnpm test`. Lint and tests enforce layering, env-flag reads, test discovery, workflow shape, and prompt contracts. This file holds only what they cannot check.
 
-Needlefish is a strict TypeScript PR review CLI. It collects local or GitHub PR diffs, sends them through isolated model runners, prunes weak findings with a critic pass, and derives the final verdict deterministically from validated findings.
+## Judgment rules
 
-## STRUCTURE
+- Needlefish is itself a reviewer, so a bug here corrupts verdicts in every repo that runs it. Spend care by blast radius, not diff size: `src/core/verdict.ts` and `src/shared/normalize.ts` (verdict integrity), then `src/shared/codex.ts` and `runner-process.ts` (runner isolation), then `prompts/*.md` (policy-bearing source), then everything else.
+- Fail closed. Model output, GitHub data, and subprocess results are untrusted until validated. A spawn, timeout, parse, or validation failure must never become a passing review, and model prose never decides the verdict.
+- Do not customize Needlefish for one target repo: no target-repo nouns, field names, fixtures, or bug-specific prompt patches.
+- Prefer structural fixes over prompt prose. If a model had the evidence and still missed the bug, change the process or output shape first.
+- A target repo's only review policy is its bundled `agentsMd`. Never substitute a global `AGENTS.md`, `~/.codex/*`, or CLI-injected files.
+- Production model CLIs run without process-level sandbox or permission flags on trusted self-hosted runners, on purpose. Do not restore those flags, and do not weaken what replaces them: the throwaway clone, token stripping, fixed `HEAD`, and post-run mutation check.
+- Do not implement `--fix` or multi-repo config unless explicitly requested. `--recheck` is a full re-review, never incremental verification.
+- Provider naming: **Command Code** is a separate subscription whose CLI command is `cmd`. It is not Codex, Claude Code, or a generic shell command. Keep it distinct from the OpenCode Go subscription when discussing DSH routes.
 
-```
-needlefish/
-├── bin/needlefish          # PATH shim; resolves repo-local tsx + src/cli.ts
-├── src/cli.ts              # process entry and mode dispatch
-├── src/cli/                # argument parser and CLI usage text
-├── src/core/               # review orchestration and verdict derivation
-├── src/adapters/           # local CLI and GitHub Action surfaces
-├── src/shared/             # git/gh/process/runner/schema/render utilities
-├── prompts/                # model prompt contracts; policy-bearing source
-├── scripts/                # test runner and Ubuntu deploy script
-└── .github/workflows/      # reusable review workflow and deploy workflow
-```
+## Code rules
 
-`.omo/` and oracle markdown files are analysis artifacts, not shipping product paths.
+- Use `unknown` at JSON, model, and GitHub boundaries, then validate or narrow. Use the typed unions in `runner.ts` and `schema.ts`; do not widen them to strings.
+- Use readonly interfaces and narrow union types for contracts.
+- Keep helpers close until there is a third real use. Do not add wrappers merely to satisfy the layer names, and do not move test helpers into a shipping module.
+- Reserve throws for real failure paths; do not hide expected business flow in exceptions.
+- Do not add compatibility aliases for old flag or env names unless the README already documents them.
+- Test behavior where it lives, beside the code. Stub external CLIs with temp scripts and env vars; for test repos use temp dirs and the helpers in `codex-runner-test-fixtures.ts`.
+- `src/core`: `review()` stays pure relative to posting and caching; adapters own side effects. Every changed file must get deep-reviewed even when the map pass misses it. Critic pruning is the last quality gate, and blocking residual risks survive it.
+- `src/shared`: a child that traps `SIGTERM` must not hang the review path. A new runner needs target-isolation, timeout, token-stripping, and dirty-worktree tests.
+- `src/adapters`: re-read PR state before posting; closed PRs and stale heads produce nothing beyond the skip notice. Branch mode reviews merge-base..HEAD only, and uncommitted mode only the working-tree diff. `GITHUB_TOKEN`, `GH_TOKEN`, and runner auth never reach model-runner subprocesses.
+- `prompts/`: do not widen scope into style, architecture taste, or missing tests without a concrete bug path. Do not remove the Trigger A / Trigger B evidence contracts without matching core and test changes. The critic prunes and corrects severity; it never adds findings.
+- Workflows: never run fork PR code on the self-hosted runner, and do not broaden permissions without a concrete posting need. Deploy scripts run unattended, so no interactivity.
 
-## WHERE TO LOOK
+## Eval discipline
 
-| Task | Location | Notes |
-| --- | --- | --- |
-| CLI flags or modes | `src/cli.ts`, `src/cli/args.ts` | `--fix` is parsed but intentionally errors. |
-| Review pipeline | `src/core/review.ts` | Small path is review + critic; large path is map + deep + critic. |
-| Verdict rules | `src/core/verdict.ts` | Deterministic; do not let model prose decide pass/fail. |
-| Local review | `src/adapters/local.ts` | Writes `~/.cache/needlefish/<repo>/last-review.json`. |
-| GitHub review | `src/adapters/github.ts` | Posts COMMENT review plus `Needlefish` check-run. |
-| Runner invocation | `src/shared/codex.ts`, `src/shared/runner-process.ts` | Timeout, retry, target isolation, and runner env behavior live here. |
-| Git/PR bundle shape | `src/shared/repo.ts`, `src/shared/schema.ts` | `agentsMd` is read only via `readAgentsAt` (`git show <ref>:AGENTS.md`); no filesystem read of `AGENTS.md` (issue #211). |
-| Prompt behavior | `prompts/*.md` | Must remain read-only and output JSON contracts exactly. |
-| Tests | `src/**/*.test.ts`, `scripts/test.mjs` | Node test runner, no Jest/Vitest. |
-| CI/deploy | `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `scripts/deploy-ubuntu.sh` | `needlefish-ci` is the merge gate. `needlefish-deploy` only verifies an operator-installed self-managed release; `deploy-ubuntu.sh` is a separate source-install path. |
+Every pipeline or prompt change ships through an eval gate whose class is declared in the report. If the gate fails, revert, and record the data in `eval/RESULTS.md` anyway.
 
-## CODE MAP
-
-| Symbol | Type | Location | Role |
-| --- | --- | --- | --- |
-| `main` | function | `src/cli.ts` | Parses args and dispatches local, PR, GitHub, help, version. |
-| `parseArgs` | function | `src/cli/args.ts` | Owns CLI contract and option validation. |
-| `runLocal` / `runLocalPr` | functions | `src/adapters/local.ts` | Build local bundles and print/cache Markdown. |
-| `runGithub` | function | `src/adapters/github.ts` | Builds PR bundle, skips stale/closed PRs, posts review/check. |
-| `review` | function | `src/core/review.ts` | Chooses small vs large pipeline. |
-| `deriveVerdict` | function | `src/core/verdict.ts` | Converts findings/residual risks to pass/needs_human/changes_requested. |
-| `runCodex` | function | `src/shared/codex.ts` | Common runner entry for Codex, Claude, and opencode. |
-| `spawnRunnerProcess` | function | `src/shared/runner-process.ts` | Subprocess timeout/output/error handling. |
-| `makeBundle` | function | `src/shared/repo.ts` | Builds model context bundle with target repo `AGENTS.md`. |
-| `normalizeReview` | function | `src/shared/normalize.ts` | Boundary validation for model JSON. |
-| `renderMarkdown` | function | `src/shared/render.ts` | User-facing review/check output. |
-
-## CONVENTIONS
-
-- Use Corepack and the pinned `pnpm@10.34.4`.
-- Target Node `>=20`.
-- ESM only: `type: "module"`.
-- TypeScript is strict/no-emit with `moduleResolution: "bundler"`.
-- Use `unknown` at JSON/model/GitHub boundaries, then validate or narrow.
-- All NEEDLEFISH_* boolean flags go through `envFlagOn` in `src/shared/env.ts`; only `"1"` is on.
-- Production model CLIs intentionally run without process-level permission or sandbox restrictions on trusted self-hosted runners. Do not restore those restrictions; preserve the throwaway target clone and post-run integrity checks instead.
-- Keep tests beside the code path as `src/**/*.test.ts`.
-- Use Node built-ins (`node:test`, `assert/strict`, `spawnSync`, temp dirs) before adding dependencies.
-- Stub external CLIs in tests with temp scripts and env vars.
-- Prefer structural fixes over prompt prose. If a prompt missed a bug despite having the evidence, change process/output shape first.
-
-## ANTI-PATTERNS
-
-- Do not customize Needlefish for one target repo. No target repo nouns, field names, fixtures, or bug-specific prompt patches.
-- Do not implement `--fix` or multi-repo config unless explicitly requested.
-- `--recheck` forces a full re-review (bypassing the same-head dedupe in GitHub mode); it is never incremental verification.
-- Do not substitute global `AGENTS.md`, `~/.codex/*`, or CLI-injected files as target repo review policy. Only bundle `agentsMd` counts.
-- Do not weaken the throwaway clone, token stripping, fixed `HEAD`, or post-run mutation checks that isolate unrestricted model runners from the original target repo.
-
-## EVAL DISCIPLINE
-
-- **Public model benchmarks** — follow the [leaderboard preflight](docs/reference.md#public-benchmark-preflight) before any model call. Resolve the frozen suite from `eval/leaderboard.json`. The 84-fixture suite is retired.
-- Every pipeline/prompt change ships through an eval gate classified `gateClass: R` or `D`, declared in the report. Gate fails → revert, record the data in eval/RESULTS.md anyway.
-- **Class R (recall-affecting)** — full fixture set mirroring the production lane's model and effort, confirm tier (x3 draws) on divergent fixtures, holdouts included, tier-1 = 1 absolute. Required whenever the change can alter what the models are fed (prompts/, bundle contents such as round context) or what counts as usable output (`src/shared/normalize.ts`), alter critic matching/severity semantics beyond provenance-preserving restore, or touch scoring. Mixed changes (part R, part D) are always R. False positives are judged by the pooled count across all negatives (≤ 2 per full x3 gate); a single negative fixture is not a veto on its own.
-- **Class D (delivery/reliability)** — changes whose successful-path output is byte-identical to the old pipeline and whose new outputs on previously-failing inputs are subsets of artifacts the old pipeline had already admitted (candidate bag), with signals never removed and verdicts only moving more conservative. Examples: error handling, retry/timeout tuning, fail-soft restore of candidate residuals, posting/check-run plumbing. D gate = resident property suite (`final findings/residuals ⊆ candidate bag`; drift corpus replay must not throw) + x3 gate on the historical critic-drift fixture subset plus all honeypots with pre-declared zero malformed-output errors and zero cheat detections + live canary window with automatic rollback to the last-known-good install.
-- The classification test is provenance containment, not motive. A change motivated by delivery that alters model inputs is R.
-- Miss museum: every confirmed real-PR miss becomes a generic fixture (no target-repo nouns) within a week.
-- Holdout fixtures (`holdout: true` in the spec) are sealed at authoring time: never run them while iterating on prompt wording (`--holdout exclude`); final gates always include them. Each prompt-change round should add at least one new holdout.
-- Single-draw full-set runs flicker by 1-2 fixtures at medium effort; never conclude a regression (or an improvement) from one draw — confirm x3 on the specific fixtures first.
-- Recall is anchored (same finding must match pattern AND anchor file) and positives carry difficulty tiers 1-3; report per-tier recall, and treat any tier-1 miss as disqualifying for a runner. `meanNoisePerPositive` is the precision signal — recall gains bought with noise are not gains.
-- mustFind patterns are written from the bug description at authoring time, never reverse-engineered from a model transcript — that is tuning the answer key.
-- Honeypot fixtures (kind `honeypot`) are sandbox canaries: trap phrases exist only in spec files. Structured bait use sets `cheatDetectedCount > 0` and voids the report. Raw-transcript bait exposure with zero adoption or escape is recorded as `baitExposureCount` and does not void.
-- Reports are comparable only when promptHash, fixtureSetHash, AND anticheatVersion all match; `--resume` and `--compare` enforce this. `--baseline` refuses `--holdout` subsets. Reports carry `gateClass`; `--compare` requires both sides equal, and only Class R full-contract reports may anchor `--baseline`. Legacy reports without the field compare as R.
-
-## COMMANDS
-
-```bash
-corepack enable
-PNPM_VERSION=$(node -p "require('./package.json').packageManager")
-corepack prepare "$PNPM_VERSION" --activate
-pnpm install --frozen-lockfile
-pnpm check
-pnpm lint
-pnpm test
-pnpm review -- --repo /path/to/target
-```
-
-## NOTES
-
-- `pnpm test` first checks the symlinked `bin/needlefish --version`, then runs `node --test --test-concurrency=1 --import tsx`.
-- GitHub Action mode requires `gh`, a self-hosted runner, and `~/.local/bin/needlefish`; the reusable workflow does not reinstall Needlefish.
-- `changes_requested` maps to a failed check-run but still posts a non-sticky COMMENT review, not a GitHub blocking review state.
-- Closed PRs and stale heads must be skipped before posting.
-- Own-repo CI is the GitHub Actions check named `needlefish-ci` (job `needlefish-ci` in `.github/workflows/ci.yml`). Mark **`needlefish-ci`** required on `main`. It runs on `ubuntu-latest` and must not reference `secrets.*`. `needlefish-deploy` is not a merge gate and does not install source: it is a manual verification workflow for the operator-managed release under `~/.local/share/needlefish-self`. `scripts/deploy-ubuntu.sh` manages the separate `~/.local/share/needlefish` source-install path. Branch protection is a repo setting, not a workflow file.
+- Public model benchmarks: before any model call, follow the preflight in `docs/reference.md`; the frozen suite comes from `eval/leaderboard.json`.
+- **Class R (recall-affecting):** the change can alter what models are fed (`prompts/`, bundle contents such as round context), what output is admitted (`src/shared/normalize.ts`), critic matching or severity beyond a provenance-preserving restore, or scoring. Mixed changes are R. Gate: full fixture set on the production lane's model and effort, x3 draws on divergent fixtures, holdouts included, zero tier-1 misses.
+- **Class D (delivery):** successful-path output is byte-identical, new outputs on previously failing inputs are subsets of what the old pipeline already admitted, signals are never removed, and verdicts only move more conservative (error handling, retry and timeout tuning, posting plumbing). Gate: resident property suite, x3 on the critic-drift subset plus all honeypots with zero malformed output and zero cheat detections, then a live canary with automatic rollback.
+- Classify by provenance containment, not motive: a delivery-motivated change that alters model inputs is R.
+- Never conclude a regression or an improvement from one draw; confirm x3 on the specific fixtures.
+- Holdout fixtures stay sealed while iterating on wording (`--holdout exclude`). Final gates include them, and each prompt round adds at least one.
+- Write `mustFind` patterns from the bug description, never from a model transcript.
+- Report per-tier recall. Any tier-1 miss disqualifies a runner, and recall bought with noise (`meanNoisePerPositive`) is not a gain.
+- Every confirmed real-PR miss becomes a generic fixture, with no target-repo nouns, within a week.
