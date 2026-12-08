@@ -28,8 +28,11 @@ for (const name of ["review.md", "deep.md", "map.md", "explain.md"] as const) {
 }
 
 // Core extracts one fenced block; a prompt that asks for anything else breaks parsing.
+// The fence is built, not written: a reviewer that quotes a literal fence from
+// this file inside its JSON answer ends its own fenced block early.
+const jsonFence = `${"`".repeat(3)}json`;
 for (const name of ["review.md", "deep.md", "map.md", "critic.md"] as const) {
   test(`${name} asks for exactly one fenced JSON block`, () => {
-    assert.match(loadPrompt(name), /Return ONLY a single ```json block/);
+    assert.ok(loadPrompt(name).includes(`Return ONLY a single ${jsonFence} block`));
   });
 }
