@@ -6,7 +6,7 @@
 
 Local mode is read-only: Markdown to stdout, no GitHub writes.
 
-Run published v0.4.11 from the repository root, and pass a root path to `--repo`.
+Run published v0.4.12 from the repository root, and pass a root path to `--repo`.
 Version 0.4.11 resolves subdirectory invocations to Git's work-tree top
 level for paths, root `AGENTS.md`, and cache placement.
 
@@ -518,7 +518,7 @@ via the full path:
 
 ## Status
 
-v0.4.11. Read-only. Shipped: inline review comments, sticky re-review
+v0.4.12. Read-only. Shipped: inline review comments, sticky re-review
 (fresh/open/no longer reported across pushes), docs-only fast path (no model calls),
 same-head dedupe, hosted-runner repo inspection (best-effort AppArmor
 sysctl), local `--dry-run` bundle preview, machine-readable skip reasons,
