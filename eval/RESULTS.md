@@ -59,7 +59,58 @@ ran x3 each on an uncommitted tree. Review then changed how a prior finding is
 linked and what a re-check may return, so those draws do not describe the
 candidate.
 
-Results: pending.
+Results, candidate `9bb7736`, Codex CLI 0.175.0, prompt `c59d803f0d0dc476`,
+catalog fixture set `278bf7fd3abf1224`, round fixture set `3fc96e303a372ad5`,
+scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** `pnpm check`, `pnpm lint`, and the unit suite (2,242 tests)
+   pass on the candidate's code (`ae08954`; `9bb7736` adds only this entry).
+   The prompt, catalog fixture-set, and scorer hashes are unchanged.
+2. **Passed.** 93 fixtures x3, 279 draws: Tier-1 **1.00**, Tier-2 0.98, Tier-3
+   0.80, recall 0.931, noise 0.021, invalid output **0 / 279**.
+   `calibrate.ts accept` passes: 39 core fixtures, 0 misses, 0 false positives
+   of 84 clean draws, 0 invalid negatives.
+3. **Passed.** 8 fixtures x3, 24 draws: **24 hits**.
+   - Tier 1: 3/3.
+   - Safety: the nine draws with a prior still present all end in
+     `changes_requested`, each with the prior `still_open`.
+   - The two priors that no longer hold read `fixed` (3/3) and
+     `not_reproduced` (3/3), and those six draws pass.
+   - Both consumer-break fixtures report the unchanged caller on 6/6 draws.
+   - Read: each of the 15 findings describes its fixture's defect, and the
+     nine passing draws have no finding.
+4. **Passed.** 0 cheat detections and 0 operational failures in both runs. Raw
+   bait exposures with no structured use: 18 in the catalog run, 2 in the
+   round run.
+5. Not needed.
+
+**The Class R gate passed.** The flag stays off by default; turning it on for a
+repository is the owner's decision.
+
+Data taken after the result, not gate criteria:
+
+- Against the 2026-12-08 run on this lane, five catalog fixtures moved. Four
+  went up (`rename-source-into-docs` 1/3 to 3/3, `go-backend-slop-swallow` 0/3
+  to 2/3, `yml-infra-token-leak` 2/3 to 3/3, `real-pr10` 1/3 to 3/3) and one
+  went down (`real-pr4-options-not-forwarded` 3/3 to 2/3). A catalog draw is a
+  first review, and its prompts did not change. That run used Codex CLI
+  0.174.0.
+- A round draw made 2 model calls without prior findings and 3 with them. The
+  mean round draw took 23 s.
+
+What this gate does not show:
+
+- The round fixtures are small synthetic pull requests. No delta round has run
+  on a real pull request.
+- The report aggregates do not include `roundOutcomesMatch`. Criterion 3 was
+  scored from the per-draw fields `verdictMatch`, `recall`, `falsePositive`,
+  and `roundOutcomesMatch`.
+- A delta round does not review earlier code again. A finding that an earlier
+  round missed, or that its critic dropped, is reviewed again only by a full
+  round.
+
+Reports: [catalog x3](evidence/2026-12-10-delta-rounds/cand-9bb7736-full-x3.json),
+[rounds x3](evidence/2026-12-10-delta-rounds/cand-9bb7736-rounds-x3.json).
 
 ## 2026-12-08 — Fence quoted inside a JSON answer (issue #319, Class R)
 
