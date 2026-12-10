@@ -139,6 +139,55 @@ review 絕不會讓 PR 過關，因為 check 會是 `failure`。當 finding 帶�
 過的精確 replacement 時，其 inline comment 會附上原生 GitHub suggestion
 區塊；驗證失敗時退回一般 comment。
 
+### Delta 範圍的後續輪次
+
+預設關閉。`NEEDLEFISH_DELTA_ROUNDS=1` 會為 `needlefish --github` 開啟。
+self-hosted workflow 只在 repository variable `NEEDLEFISH_DELTA_ROUNDS`
+剛好為 `1` 時設定它；composite action 由 `delta_rounds: true` 設定。
+
+開啟後，後續輪次可以是 delta 輪。模型審查上一輪 head 之後的變更
+（`previousHead..head`），並被告知變更以外的程式碼（包括 PR 先前加入的
+程式碼）仍可能被弄壞。另一個獨立 pass 在這個 head 重新檢查每一個先前的
+finding；資料來自受信任的 state marker，絕不來自貼文。每個先前 finding
+得到 `still_present`（維持 open，不再發新的 inline comment）、`fixed` 或
+`not_reproduced`。P0-P2 的先前 finding 若未被處理（重新檢查失敗、逾時、
+沒有或格式錯誤的 disposition，或 critic 丟掉重新提出的 finding），會加入
+一個點名它的 blocking residual risk，因此該輪不會 pass。Verdict 規則不變。
+
+先前的 finding 只會以它自己重新提出的 finding 維持 open。同一位置的另一個
+finding 會當成新 finding 回報，不會頂替它。P0-P2 的先前 finding 只有在
+`fixed` 或 `not_reproduced` 時才不再阻擋：重新檢查不能調降它的嚴重度，critic
+把重新提出的 finding 降到 P3 時，它同樣算未處理。重新檢查提出的 blocking
+residual risk 不會被 critic 移除。
+
+以下任一情況，該輪就是完整重審，與旗標關閉時相同：
+
+- 執行的是 `--recheck`，或是 PR 的第一次審查；
+- 上一輪 state 沒有 delta 欄位（在此功能之前或旗標關閉時寫入），或其中一個
+  欄位格式錯誤；
+- 上一輪不完整（有 blocking residual risk，或重新檢查沒有結論），或走了
+  不呼叫模型的 docs-only fast path；
+- 上一個 head 之後還有一輪，或這個 head 的 `--recheck`，沒有交付 verdict；
+- 較新的 Needlefish review 帶有這個版本讀不懂的 state marker；
+- merge base 改變；
+- 上一個 head 不是完整 SHA、無法 fetch，或不是這個 head 的祖先；
+- 上一個 head 之後的變更含 merge commit；
+- 這些變更超過 PR 變更行數的 50%（暫定值）；
+- 判斷過程因任何其他原因失敗。
+
+stderr 會印出 `needlefish: delta round: <reason>` 或
+`needlefish: full round: <reason>`。review 內文與 check summary 會加上
+`Delta round: covered the changes since <sha7>; re-checked <n> of <m> prior
+findings at this head. The rest of the pull request was last fully reviewed at
+an earlier head.` 或 `Full re-review: <reason>.`。round comment 會計數
+`✅ fixed (re-checked at this head)`、`➖ not reproduced (re-checked at this
+head)` 與 `❔ re-check inconclusive`。旗標開啟時，每一輪都會在 state marker
+寫入 delta 欄位，包含第一次審查與 `--recheck`，所以第 2 輪就可以是 delta 輪。
+內文超過 GitHub 長度上限時，會先拿掉 delta 欄位，再裁切可見內容，因此下一輪
+是完整重審。
+有先前 finding 的 delta 輪會多一次模型呼叫（重新檢查）。只有在沒有先前 finding
+要重新檢查，而且整個 PR 與這次變更都只有文件時，delta 輪才會跳過模型。
+
 ### Hosted（任何 repo）
 
 上方的 setup 預覽使用本 repo 的 composite action，在 GitHub-hosted
@@ -166,7 +215,8 @@ subprocess 的 allowlist 內；其他 provider 的 key 需要
 `codex`）、`model`、`timeout_ms`、`codex_reasoning_effort`、
 `runner_version`、`repo_path`（預設為 workspace checkout）、
 `github_token`（預設為 workflow token）、`allow_untrusted_author`
-（預設 `false`）。
+（預設 `false`）、`delta_rounds`（預設 `false`；見
+[Delta 範圍的後續輪次](#delta-範圍的後續輪次)）。
 
 **Runner 版本：** 未設定 `runner_version` 時，action 會安裝所選 runner
 CLI 的最新版（`@openai/codex`、`@anthropic-ai/claude-code`、`@opencode/cli`
@@ -234,6 +284,8 @@ check 的擁有者，不會選擇或產生 token。內建 reusable workflow 使�
 若 direct PR trigger 要使用專用 fleet，設定 repository variable
 `NEEDLEFISH_RUNS_ON` 為操作者持有的 runner label；未設定時維持 `self-hosted`。
 明確傳入的 `runs_on` 仍優先。
+設定 repository variable `NEEDLEFISH_DELTA_ROUNDS` 為 `1` 可開啟
+[Delta 範圍的後續輪次](#delta-範圍的後續輪次)。
 
 以 runner 的 service account 安裝已驗證 bundle 至
 `~/.local/share/needlefish-self/releases/<self_version>`，保留 `release.json`、

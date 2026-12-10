@@ -76,6 +76,8 @@ export function fixtureSetHash(specs: readonly FixtureSpec[]): string {
 			expected: s.expected,
 			holdout: s.holdout ?? false,
 			provenance: s.provenance,
+			// Round fixtures only, so every catalog hash stays what it was.
+			...("round" in s ? { round: s.round } : {}),
 		}));
 	return createHash("sha256")
 		.update(JSON.stringify(canonical))

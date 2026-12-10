@@ -346,6 +346,8 @@ jobs:
           NEEDLEFISH_CHECK_APP_ID: ""
           NEEDLEFISH_RECHECK_INPUT: ${{ inputs.recheck && '1' || '' }}
           NEEDLEFISH_ALLOW_UNTRUSTED_AUTHOR: ${{ inputs.allow_untrusted_author && '1' || '' }}
+          # Delta-scoped later rounds stay off unless the repo variable is exactly "1".
+          NEEDLEFISH_DELTA_ROUNDS: ${{ vars.NEEDLEFISH_DELTA_ROUNDS == '1' && '1' || '' }}
         run: |
           if [ -z "${NEEDLEFISH_BIN:-}" ] || [ ! -x "$NEEDLEFISH_BIN" ]; then
             echo "Selected self-managed Needlefish is unavailable. Reinstall the local bundle on this runner." >&2

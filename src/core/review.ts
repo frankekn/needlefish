@@ -30,6 +30,17 @@ import { scopeCallouts } from "./callouts.js";
 import { deriveVerdict } from "./verdict.js";
 import { loadPrompt } from "./prompts.js";
 import {
+	deltaBundle,
+	parseVerification,
+	settlePriors,
+	verifyPrompt,
+	type DeltaDiff,
+	type PriorFinding,
+	type PriorOutcome,
+	type SettledPriors,
+	type VerificationOutcome,
+} from "./delta-round.js";
+import {
 	observeCandidateReviewTrace,
 	observeFinalReviewTrace,
 	observeMapCandidateTrace,
@@ -94,6 +105,23 @@ interface ReviewRun {
 	readonly onProgress?: ReviewProgressObserver;
 	readonly startedAt: number;
 	readonly reviewDeadlineMs?: number;
+	readonly round?: RoundRun;
+}
+
+// Set only in a delta round. The critic judges that round's candidates at PR
+// scope, so a finding anywhere in merge-base..head stays admissible, and
+// callouts describe the whole pull request.
+interface RoundRun {
+	readonly priors: readonly PriorFinding[];
+	readonly mergeBase: string;
+	readonly criticPatch: string;
+	readonly prChangedFiles: Bundle["changedFiles"];
+	readonly skipsModel: boolean;
+}
+
+export interface RoundResult {
+	readonly result: ReviewResult;
+	readonly outcomes: readonly PriorOutcome[];
 }
 
 interface ReviewPass {
@@ -204,11 +232,15 @@ function changedHotspots(
 		.filter((hotspot) => hotspot.files.length > 0);
 }
 
-function dedup(findings: readonly Finding[]): Finding[] {
+function dedupKey(f: Finding): string {
 	const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+	return `${f.file}|${f.lineStart}|${f.category}|${norm(f.title).slice(0, 60)}|${norm(f.whyItBreaks).slice(0, 80)}`;
+}
+
+function dedup(findings: readonly Finding[]): Finding[] {
 	const out = new Map<string, Finding>();
 	for (const f of findings) {
-		const key = `${f.file}|${f.lineStart}|${f.category}|${norm(f.title).slice(0, 60)}|${norm(f.whyItBreaks).slice(0, 80)}`;
+		const key = dedupKey(f);
 		const prev = out.get(key);
 		if (!prev || SEV_RANK[f.severity] < SEV_RANK[prev.severity])
 			out.set(key, f);
@@ -704,8 +736,8 @@ async function runCritic(
 	run.onProgress?.({ stage: "critic", findings: candidate.findings.length });
 	const criticPrompt = loadPrompt("critic.md")
 		.replace("{{FINDINGS}}", () => JSON.stringify(candidate, null, 2))
-		.replace("{{PATCH}}", () => patchText)
-		.replace("{{BASE}}", bundle.baseSha)
+		.replace("{{PATCH}}", () => run.round?.criticPatch ?? patchText)
+		.replace("{{BASE}}", run.round?.mergeBase ?? bundle.baseSha)
 		.replace("{{HEAD}}", bundle.headSha);
 	const result = await runJsonPrompt(
 		{
@@ -732,7 +764,7 @@ function toReviewResult(
 	const { bundle } = run;
 	const verdict = deriveVerdict(raw.findings, raw.residual_risks);
 	// Output-side diagnostics: derived at result assembly, never model input.
-	const callouts = scopeCallouts(bundle.changedFiles);
+	const callouts = scopeCallouts(run.round?.prChangedFiles ?? bundle.changedFiles);
 	// Only files in the diff: a pointer elsewhere in the repository is not a
 	// gap in this review's coverage. An unfinished scan is, since the diff may
 	// touch pointers the sandbox never probed.
@@ -797,10 +829,104 @@ async function drainTraceDeliveries(
 	await Promise.all([...health.pending]);
 }
 
+// Re-checks the previous round's findings at head. Runs beside the delta
+// review; a failure becomes a reason that settlePriors fails closed on.
+async function verifyPriors(
+	run: ReviewRun,
+	priors: readonly PriorFinding[],
+	mergeBase: string,
+): Promise<VerificationOutcome> {
+	const { bundle } = run;
+	const prompt = verifyPrompt(bundle.agentsMd, priors, {
+		mergeBase,
+		previousHead: bundle.baseSha,
+		head: bundle.headSha,
+	});
+	try {
+		const res = await runJsonPrompt(
+			{
+				label: "verify",
+				prompt,
+				passKind: "review",
+				passIndex: 1,
+				parse: (raw: unknown) => parseVerification(raw, priors),
+			},
+			run,
+		);
+		await observeCandidateReviewTrace({
+			observer: run.onTrace,
+			review: res.value.review,
+			provenance: res,
+		});
+		return { ok: true, value: res.value };
+	} catch (e) {
+		if (isRunnerSafetyError(e)) throw e;
+		const failure = findRunnerFailure(e);
+		if (failure?.kind === "startup_timeout" || failure?.kind === "startup_failed" || failure?.stage === "session/new") throw e;
+		const msg = e instanceof Error ? e.message : String(e);
+		return { ok: false, reason: `the re-check failed (${msg.slice(0, 150)})` };
+	}
+}
+
+// Re-emitted prior findings join the candidates before the critic, like any
+// other candidate.
+async function withVerification(
+	candidate: RawReview,
+	verification: Promise<VerificationOutcome> | null,
+): Promise<{ readonly review: RawReview; readonly outcome: VerificationOutcome | null }> {
+	if (!verification) return { review: candidate, outcome: null };
+	const outcome = await verification;
+	if (!outcome.ok) return { review: candidate, outcome };
+	const checked = outcome.value.review;
+	// A delta-review finding that duplicates a re-emitted one (dedup's key)
+	// folds into the re-emitted copy at the more severe of the two, so the
+	// defect is reported once and settlePriors can link it. The delta review's
+	// other findings reach the critic exactly as they would in a full round.
+	const reEmitted = [...checked.findings];
+	const others: Finding[] = [];
+	for (const f of candidate.findings) {
+		const i = reEmitted.findIndex((r) => dedupKey(r) === dedupKey(f));
+		if (i < 0) others.push(f);
+		else if (SEV_RANK[f.severity] < SEV_RANK[reEmitted[i].severity]) {
+			reEmitted[i] = { ...reEmitted[i], severity: f.severity, confidence: f.confidence };
+		}
+	}
+	return {
+		review: {
+			summary: candidate.summary,
+			findings: [...reEmitted, ...others],
+			checked: [...candidate.checked, ...checked.checked.map((item) => `[verify] ${item}`)],
+			residual_risks: [...candidate.residual_risks, ...checked.residual_risks],
+		},
+		outcome,
+	};
+}
+
+function settleRound(
+	final: RawReview,
+	run: ReviewRun,
+	outcome: VerificationOutcome | null,
+): SettledPriors {
+	if (!run.round) return { review: final, outcomes: [] };
+	// The critic never sees the prior findings, so it cannot judge a blocking
+	// residual from the re-check: one it dropped or made non-blocking is restored.
+	const required = outcome?.ok
+		? outcome.value.review.residual_risks.filter((risk) => risk.blocks)
+		: [];
+	return settlePriors(
+		{ ...final, residual_risks: restoreRequiredResiduals(final.residual_risks, required) },
+		run.round.priors,
+		outcome,
+	);
+}
+
 // Small PR: one review call over the full diff. The diff goes in as raw text
 // between sentinel lines — never inside the JSON bundle, where escaping
 // inflates tokens and hurts the model's read of the hunks.
-async function reviewSmall(run: ReviewRun): Promise<ReviewResult> {
+async function reviewSmall(
+	run: ReviewRun,
+	verification: Promise<VerificationOutcome> | null,
+): Promise<RoundResult> {
 	const { bundle } = run;
 	const { patch, ...meta } = bundle;
 	const reviewPrompt = loadPrompt("review.md")
@@ -822,25 +948,33 @@ async function reviewSmall(run: ReviewRun): Promise<ReviewResult> {
 		review: candidate.value,
 		provenance: candidate,
 	});
-	const coverage = `full diff reviewed in one pass (${bundle.changedFiles.length} file${bundle.changedFiles.length === 1 ? "" : "s"})`;
-	const critic = await runCritic(candidate.value, bundle.patch, run);
+	const coverage = `${run.round ? "delta" : "full diff"} reviewed in one pass (${bundle.changedFiles.length} file${bundle.changedFiles.length === 1 ? "" : "s"})`;
+	const { review: toCritic, outcome } = await withVerification(candidate.value, verification);
+	const critic = await runCritic(toCritic, bundle.patch, run);
+	const settled = settleRound(critic.value, run, outcome);
 	await observeFinalReviewTrace({
 		observer: run.onTrace,
-		review: critic.value,
-		summary: critic.value.summary,
+		review: settled.review,
+		summary: settled.review.summary,
 		provenance: critic,
 	});
-	return toReviewResult(
-		critic.value,
-		run,
-		undefined,
-		candidate.value.findings,
-		coverage,
-	);
+	return {
+		result: toReviewResult(
+			settled.review,
+			run,
+			undefined,
+			toCritic.findings,
+			coverage,
+		),
+		outcomes: settled.outcomes,
+	};
 }
 
 // Large PR: map (blast-radius survey, no diff text) -> deep per hotspot -> merge -> critic.
-async function reviewLarge(run: ReviewRun): Promise<ReviewResult> {
+async function reviewLarge(
+	run: ReviewRun,
+	verification: Promise<VerificationOutcome> | null,
+): Promise<RoundResult> {
 	const { bundle } = run;
 	const mapBundle = {
 		baseSha: bundle.baseSha,
@@ -852,6 +986,7 @@ async function reviewLarge(run: ReviewRun): Promise<ReviewResult> {
 		prMeta: bundle.prMeta,
 		focus: bundle.focus,
 		deep: bundle.deep,
+		...(bundle.round ? { round: bundle.round } : {}),
 	};
 	const mapPrompt = loadPrompt("map.md").replace("{{BUNDLE}}", () =>
 		JSON.stringify(mapBundle, null, 2),
@@ -934,6 +1069,7 @@ async function reviewLarge(run: ReviewRun): Promise<ReviewResult> {
 					...(bundle.untrackedSkipped?.length
 						? { untrackedSkipped: bundle.untrackedSkipped }
 						: {}),
+					...(bundle.round ? { round: bundle.round } : {}),
 				};
 				const deepPrompt = loadPrompt("deep.md")
 					.replace("{{AGENTS}}", () => agents)
@@ -1008,19 +1144,21 @@ async function reviewLarge(run: ReviewRun): Promise<ReviewResult> {
 		checked,
 		residual_risks: residuals,
 	};
+	const { review: toCritic, outcome } = await withVerification(candidateMerged, verification);
 	const pruned = await runCritic(
-		candidateMerged,
+		toCritic,
 		bundle.patchStat || "(see git diff --stat; repo at HEAD)",
 		run,
 	);
 	const blockingResiduals = residuals.filter((risk) => risk.blocks);
-	const final = {
+	const settled = settleRound({
 		...pruned.value,
 		residual_risks: restoreRequiredResiduals(
 			pruned.value.residual_risks,
 			blockingResiduals,
 		),
-	};
+	}, run, outcome);
+	const final = settled.review;
 	// Compute coverage from the hotspots whose deep pass actually SUCCEEDED
 	// (includes the tail backstop). A failed pass's files were not reviewed —
 	// counting them (or their hotspot) would make the coverage line overstate
@@ -1036,13 +1174,16 @@ async function reviewLarge(run: ReviewRun): Promise<ReviewResult> {
 		summary,
 		provenance: pruned,
 	});
-	return toReviewResult(
-		final,
-		run,
-		summary,
-		merged,
-		coverage,
-	);
+	return {
+		result: toReviewResult(
+			final,
+			run,
+			summary,
+			toCritic.findings,
+			coverage,
+		),
+		outcomes: settled.outcomes,
+	};
 }
 
 // Docs-only fast path: skip model calls only when every changed file is
@@ -1065,7 +1206,7 @@ export function isDocsOnlyFastPath(bundle: Pick<Bundle, "changedFiles">): boolea
 // thresholds. review() itself consumes this; the private helpers stay the
 // only threshold owners. runnerOptions defaults to {} only so the hash-pinned
 // study generator eval/tools/deep-concurrency.ts keeps type-checking unchanged.
-export function reviewPlan(bundle: Bundle, runnerOptions: RunnerOptions = {}): {
+export function reviewPlan(bundle: Bundle, runnerOptions: RunnerOptions = {}, fastPathAllowed = true): {
 	readonly docsOnlyFastPath: boolean;
 	readonly largePath: boolean;
 	readonly capability: ReturnType<typeof runnerReviewCapability> | {
@@ -1074,7 +1215,7 @@ export function reviewPlan(bundle: Bundle, runnerOptions: RunnerOptions = {}): {
 		readonly detail: string;
 	} | null;
 } {
-	const docsOnlyFastPath = isDocsOnlyFastPath(bundle);
+	const docsOnlyFastPath = fastPathAllowed && isDocsOnlyFastPath(bundle);
 	let capability: ReturnType<typeof reviewPlan>["capability"] = null;
 	if (!docsOnlyFastPath) {
 		try {
@@ -1103,15 +1244,74 @@ export async function review(
 	onTrace?: ReviewTraceObserver,
 	onProgress?: ReviewProgressObserver,
 ): Promise<ReviewResult> {
+	return (await runReview(bundle, runnerOptions, onTrace, onProgress)).result;
+}
+
+export interface DeltaRound {
+	readonly delta: DeltaDiff;
+	readonly priors: readonly PriorFinding[];
+}
+
+// A delta round skips the model only when no prior finding needs a re-check
+// and the whole pull request, like the delta, is docs-only. A full round
+// reviews docs changed in a pull request that also changes code, so a delta
+// round must too.
+export function deltaRoundSkipsModel(pr: Pick<Bundle, "changedFiles">, round: DeltaRound): boolean {
+	return round.priors.length === 0 && isDocsOnlyFastPath(pr) && isDocsOnlyFastPath(round.delta);
+}
+
+// A follow-up round: the existing pipeline over prevHead..head with the
+// round context in the bundle, plus one pass that re-checks every prior
+// finding at head. The adapter decides eligibility; pr is the full
+// merge-base..head bundle.
+export async function reviewDeltaRound(
+	pr: Bundle,
+	round: DeltaRound,
+	runnerOptions: RunnerOptions = {},
+	onTrace?: ReviewTraceObserver,
+	onProgress?: ReviewProgressObserver,
+): Promise<RoundResult> {
+	// Decided first: like review(), a round that runs no model never reads the
+	// NEEDLEFISH_LARGE_* values, so an invalid one cannot fail it.
+	const skipsModel = deltaRoundSkipsModel(pr, round);
+	const { result, outcomes } = await runReview(
+		deltaBundle(pr, round.delta),
+		runnerOptions,
+		onTrace,
+		onProgress,
+		{
+			priors: round.priors,
+			mergeBase: pr.baseSha,
+			// What a full round's critic would get for this PR.
+			criticPatch: skipsModel
+				? ""
+				: pr.deep || isLarge(pr)
+					? pr.patchStat || "(see git diff --stat; repo at HEAD)"
+					: pr.patch,
+			prChangedFiles: pr.changedFiles,
+			skipsModel,
+		},
+	);
+	// ReviewResult.baseSha is the merge base, not the round's diff base.
+	return { result: { ...result, baseSha: pr.baseSha }, outcomes };
+}
+
+async function runReview(
+	bundle: Bundle,
+	runnerOptions: RunnerOptions,
+	onTrace: ReviewTraceObserver | undefined,
+	onProgress: ReviewProgressObserver | undefined,
+	round?: RoundRun,
+): Promise<RoundResult> {
 	const startedAt = Date.now();
-	const plan = reviewPlan(bundle, runnerOptions);
+	const plan = reviewPlan(bundle, runnerOptions, round?.skipsModel ?? true);
 
 	if (plan.docsOnlyFastPath) {
 		const paths = bundle.changedFiles.map((f) => f.path).join(", ");
 		// Docs-only input produces no callouts today, but compute it the same
 		// way so the rule stays uniform if classification changes.
-		const callouts = scopeCallouts(bundle.changedFiles);
-		return {
+		const callouts = scopeCallouts(round?.prChangedFiles ?? bundle.changedFiles);
+		const result: ReviewResult = {
 			schemaVersion: REVIEW_RESULT_SCHEMA_VERSION,
 			verdict: "pass",
 			docsOnlyFastPath: true,
@@ -1125,6 +1325,7 @@ export async function review(
 			...(callouts.length > 0 ? { scopeCallouts: callouts } : {}),
 			totalDurationMs: Date.now() - startedAt,
 		};
+		return { result, outcomes: [] };
 	}
 	if (plan.capability?.capability === "promptOnly" || plan.capability?.capability === "unresolved") {
 		throw new Error(plan.capability.detail);
@@ -1158,17 +1359,29 @@ export async function review(
 		...(onProgress ? { onProgress } : {}),
 		startedAt,
 		...(reviewDeadlineMs === undefined ? {} : { reviewDeadlineMs }),
+		...(round ? { round } : {}),
 	};
+	const verification = round && round.priors.length > 0
+		? verifyPriors(run, round.priors, round.mergeBase)
+		: null;
+	// Awaited before the critic. This handler only keeps an early rejection,
+	// while the review pass still runs, from counting as unhandled.
+	verification?.catch(() => undefined);
 	try {
-		const result = await (plan.largePath
-			? reviewLarge(run)
-			: reviewSmall(run));
+		const { result, outcomes } = await (plan.largePath
+			? reviewLarge(run, verification)
+			: reviewSmall(run, verification));
 		await drainTraceDeliveries(traceHealth);
 		onProgress?.({ stage: "done", durationMs: Date.now() - startedAt });
-		return traceHealth?.failed
-			? { ...result, traceDeliveryFailed: true }
-			: result;
+		return {
+			result: traceHealth?.failed
+				? { ...result, traceDeliveryFailed: true }
+				: result,
+			outcomes,
+		};
 	} catch (err) {
+		// Like mapLimit: let an in-flight re-check finish before rethrowing.
+		await verification?.catch(() => undefined);
 		await drainTraceDeliveries(traceHealth);
 		attachRunRaws(err, run);
 		throw err;

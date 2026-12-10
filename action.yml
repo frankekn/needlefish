@@ -38,6 +38,12 @@ inputs:
       COLLABORATOR, or is a bot. Read the PR first.
     required: false
     default: "false"
+  delta_rounds:
+    description: >-
+      Set to true to review a later round as the changes since the previous
+      round plus a re-check of its findings (NEEDLEFISH_DELTA_ROUNDS).
+    required: false
+    default: "false"
 branding:
   icon: eye
   color: blue
@@ -166,6 +172,7 @@ runs:
         MODEL_INPUT: ${{ inputs.model }}
         TIMEOUT_INPUT: ${{ inputs.timeout_ms }}
         NEEDLEFISH_ALLOW_UNTRUSTED_AUTHOR: ${{ inputs.allow_untrusted_author == 'true' && '1' || '' }}
+        NEEDLEFISH_DELTA_ROUNDS: ${{ inputs.delta_rounds == 'true' && '1' || '' }}
       run: |
         pr="${PR_INPUT:-$EVENT_PR}"
         if [ -z "$pr" ]; then

@@ -2,13 +2,16 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { reviewExitCode } from "../core/verdict.js";
-import { isDocsOnlyFastPath, review } from "../core/review.js";
+import { deltaRoundSkipsModel, isDocsOnlyFastPath, review, reviewDeltaRound, type RoundResult } from "../core/review.js";
+import type { DeltaDiff, PriorFinding, PriorOutcome } from "../core/delta-round.js";
 import { RunnerOperationalError } from "../shared/codex.js";
 import {
 	priorFateParts,
+	recheckParts,
 	renderMarkdown,
 	type PriorFate,
 	type PriorFateCounts,
+	type RecheckCounts,
 } from "../shared/render.js";
 import { changedFiles, ghText, git, makeBundle, prDiffFromShas, readAgentsAt, reviewDiff } from "../shared/repo.js";
 import { normalizeBodyList, OWN_POST_FINDING_MARKER } from "../shared/normalize.js";
@@ -30,7 +33,7 @@ import {
 	formatSuggestionComment,
 	GH_BODY_CHAR_LIMIT,
 } from "./github-suggestions.js";
-import type { Finding, ReviewResult, Verdict } from "../shared/schema.js";
+import type { Category, Finding, ReviewResult, Severity, Verdict } from "../shared/schema.js";
 import type { RunnerOptions } from "../shared/runner.js";
 
 type JsonRecord = Record<string, unknown>;
@@ -403,6 +406,12 @@ export interface FindingKey {
 	readonly lineStart: number;
 	readonly category: string;
 	readonly title: string;
+	// Delta-round fields, written only with NEEDLEFISH_DELTA_ROUNDS on. Older
+	// parsers ignore them; parseState keeps them only when every finding has
+	// all of them and the state has fullCoverage.
+	readonly severity?: Severity;
+	readonly lineEnd?: number;
+	readonly why?: string;
 }
 
 interface DeliveryReceipt {
@@ -415,7 +424,15 @@ interface DeliveryReceipt {
 export type RoundState = {
 	readonly headSha: string;
 	readonly findings: readonly FindingKey[];
-} & ({ readonly v: 1 } | { readonly v: 2; readonly delivery: DeliveryReceipt });
+} & ({ readonly v: 1 } | {
+	readonly v: 2;
+	readonly delivery: DeliveryReceipt;
+	// Written only with delta rounds on. fullCoverage: the
+	// round left no blocking residual risk, so it vouched for the whole PR.
+	// mergeBase: the merge base it reviewed against.
+	readonly fullCoverage?: boolean;
+	readonly mergeBase?: string;
+});
 
 interface CheckRound {
 	readonly v: 2;
@@ -450,21 +467,53 @@ function findingKey(f: Finding): FindingKey {
 	};
 }
 
+// Enough of whyItBreaks for the next round's re-check to find the claim.
+const STATE_WHY_CHARS = 280;
+
+// Without delta fields the marker is exactly the pre-delta shape.
 export function renderState(
 	headSha: string,
 	findings: readonly Finding[],
 	delivery: DeliveryReceipt,
+	delta?: { readonly fullCoverage: boolean; readonly mergeBase: string },
 ): string {
-	return serializeState({ v: 2, headSha, findings: findings.map(findingKey), delivery });
+	if (!delta) {
+		return serializeState({ v: 2, headSha, findings: findings.map(findingKey), delivery });
+	}
+	return serializeState({
+		v: 2,
+		headSha,
+		findings: findings.map((f) => ({
+			...findingKey(f),
+			severity: f.severity,
+			lineEnd: f.lineEnd,
+			why: f.whyItBreaks.slice(0, STATE_WHY_CHARS),
+		})),
+		delivery,
+		fullCoverage: delta.fullCoverage,
+		mergeBase: delta.mergeBase,
+	});
 }
 
 function serializeState(state: RoundState): string {
 	// Escape title text so it cannot terminate the HTML comment.
-	const payload = JSON.stringify(state).replace(/>/g, "\\u003e");
+	let payload = JSON.stringify(state).replace(/>/g, "\\u003e");
+	// `why` is free model text and can quote the marker prefix parseState scans
+	// for from the end. Pre-delta markers keep their exact bytes.
+	if (state.v === 2 && state.fullCoverage !== undefined) payload = payload.replace(/</g, "\\u003c");
 	return `<!-- needlefish-state: ${payload} -->`;
 }
 
 const STATE_PREFIX = "<!-- needlefish-state:";
+
+function isSeverity(raw: unknown): raw is Severity {
+	return raw === "P0" || raw === "P1" || raw === "P2" || raw === "P3";
+}
+
+function isCategory(raw: unknown): raw is Category {
+	return raw === "bug" || raw === "contract" || raw === "duplicate" ||
+		raw === "runtime" || raw === "security" || raw === "validation";
+}
 
 export function parseState(body: string): RoundState | null {
 	const start = body.lastIndexOf(STATE_PREFIX);
@@ -485,6 +534,7 @@ export function parseState(body: string): RoundState | null {
 	const findingsRaw = raw.findings;
 	if (!Array.isArray(findingsRaw)) return null;
 	const keys: FindingKey[] = [];
+	const detailed: FindingKey[] = [];
 	for (const item of findingsRaw) {
 		if (!isRecord(item)) return null;
 		const { file, lineStart, category, title } = item;
@@ -497,15 +547,37 @@ export function parseState(body: string): RoundState | null {
 			return null;
 		}
 		keys.push({ file, lineStart, category, title });
+		const { severity, lineEnd, why } = item;
+		if (
+			file && title && isCategory(category) && isSeverity(severity) &&
+			Number.isInteger(lineStart) && lineStart > 0 &&
+			typeof lineEnd === "number" && Number.isInteger(lineEnd) && lineEnd >= lineStart &&
+			typeof why === "string" && why.trim()
+		) {
+			detailed.push({ file, lineStart, category, title, severity, lineEnd, why });
+		}
 	}
 	if (raw.v === 1) return { v: 1, headSha, findings: keys };
 	const delivery = raw.delivery;
 	if (!isRecord(delivery) || typeof delivery.checkId !== "number" || !Number.isSafeInteger(delivery.checkId) || delivery.checkId < 1 ||
 		typeof delivery.appId !== "number" || !Number.isSafeInteger(delivery.appId) || delivery.appId < 1 ||
 		typeof delivery.roundId !== "string" || !delivery.roundId || typeof delivery.runId !== "string") return null;
-	return { v: 2, headSha, findings: keys, delivery: {
+	// All or nothing: one malformed delta field leaves a plain state, which
+	// still dedupes and leads to a full round.
+	const { fullCoverage, mergeBase } = raw;
+	const delta = typeof fullCoverage === "boolean" && typeof mergeBase === "string" && isFullSha(mergeBase) &&
+		detailed.length === keys.length;
+	return { v: 2, headSha, findings: delta ? detailed : keys, delivery: {
 		checkId: delivery.checkId, appId: delivery.appId, roundId: delivery.roundId, runId: delivery.runId,
-	} };
+	}, ...(delta ? { fullCoverage, mergeBase } : {}) };
+}
+
+// The pre-delta shape: what explain reads, and what a cut marker keeps.
+function legacyState(state: RoundState): RoundState {
+	const findings = state.findings.map(({ file, lineStart, category, title }) => ({ file, lineStart, category, title }));
+	return state.v === 1
+		? { v: 1, headSha: state.headSha, findings }
+		: { v: 2, headSha: state.headSha, findings, delivery: state.delivery };
 }
 
 // GitHub rejects a review or comment body over 65,536 characters with a 422
@@ -550,6 +622,16 @@ export function capOutboundBody(body: string): string {
 		markerEnd >= 0 && body.slice(markerEnd + 3).trim() === ""
 			? parseState(body.slice(markerStart, markerEnd + 3))
 			: null;
+	// Visible text outranks delta capability: a body over the limit drops the
+	// marker's delta fields first, so it is cut exactly as with delta rounds
+	// off, and the next round is full. Compared by length, so delta fields that
+	// do not read back are dropped too.
+	if (state) {
+		const legacy = serializeState(legacyState(state));
+		if (legacy.length < markerEnd + 3 - markerStart) {
+			return capOutboundBody(body.slice(0, markerStart) + legacy + body.slice(markerEnd + 3));
+		}
+	}
 	let content = body;
 	let suffix = "";
 	if (state) {
@@ -731,16 +813,9 @@ export function touchesSincePrevHead(
 	prevHead: string,
 	headSha: string,
 ): Map<string, Array<[number, number]>> | null {
-	if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(prevHead)) return null;
+	if (!isFullSha(prevHead)) return null;
 	try {
-		try {
-			git(["cat-file", "-e", `${prevHead}^{commit}`], repoPath);
-		} catch {
-			runText("git", ["fetch", "--no-tags", "origin", prevHead], {
-				cwd: repoPath,
-				timeoutMs: 120000,
-			});
-		}
+		fetchIfMissing(repoPath, prevHead);
 		return oldSideTouches(
 			git(
 				[...reviewDiff(repoPath), "--no-color", "--no-renames", "-U0", prevHead, headSha],
@@ -751,6 +826,147 @@ export function touchesSincePrevHead(
 	} catch {
 		return null;
 	}
+}
+
+// A head SHA read from state reaches git only in this form.
+function isFullSha(sha: string): boolean {
+	return /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha);
+}
+
+// One bounded fetch; a commit still missing afterwards fails the caller's next git call.
+function fetchIfMissing(repoPath: string, sha: string): void {
+	try {
+		git(["cat-file", "-e", `${sha}^{commit}`], repoPath);
+	} catch {
+		runText("git", ["fetch", "--no-tags", "origin", sha], {
+			cwd: repoPath,
+			timeoutMs: 120000,
+		});
+	}
+}
+
+// Provisional: in the 2026-09..12 sample the delta was 42% of the PR's changed
+// lines at p90. Not configurable on purpose.
+const MAX_DELTA_SHARE = 0.5;
+
+// Added plus removed lines, counted inside hunks only, so a removed line
+// starting "-- " is not mistaken for a file header.
+function changedLineCount(patch: string): number {
+	let count = 0;
+	let inHunk = false;
+	for (const line of patch.split("\n")) {
+		if (line.startsWith("diff --git ")) inHunk = false;
+		else if (line.startsWith("@@")) inHunk = true;
+		else if (inHunk && (line.startsWith("+") || line.startsWith("-"))) count++;
+	}
+	return count;
+}
+
+export type RoundScope =
+	| { readonly kind: "full"; readonly reason: string }
+	| {
+			readonly kind: "delta";
+			readonly reason: string;
+			readonly delta: DeltaDiff;
+			readonly priors: readonly PriorFinding[];
+	  };
+
+function priorFindings(keys: readonly FindingKey[]): PriorFinding[] | null {
+	const priors: PriorFinding[] = [];
+	for (const key of keys) {
+		const { severity, lineEnd, why, category } = key;
+		if (severity === undefined || lineEnd === undefined || why === undefined || !isCategory(category)) return null;
+		priors.push({ severity, category, file: key.file, lineStart: key.lineStart, lineEnd, title: key.title, whyItBreaks: why });
+	}
+	return priors;
+}
+
+// Delta rounds are on, a delivered previous round exists, and this is not
+// --recheck. Every doubt, including any error, gives a full round.
+export function decideRoundScope(
+	repoPath: string,
+	state: RoundState,
+	mergeBase: string,
+	headSha: string,
+	prPatch: string,
+): RoundScope {
+	const full = (reason: string): RoundScope => ({ kind: "full", reason });
+	const prev7 = state.headSha.slice(0, 7);
+	try {
+		if (state.headSha === headSha) return full("this head was already reviewed");
+		const priors = state.v === 2 && state.fullCoverage !== undefined ? priorFindings(state.findings) : null;
+		if (!priors) return full("the previous round's state does not record what a delta round needs");
+		if (state.v !== 2 || !state.fullCoverage) return full(`the previous round at ${prev7} did not cover the whole pull request`);
+		if (state.mergeBase !== mergeBase) return full(`the pull request's merge base changed since the previous round at ${prev7}`);
+		if (!isFullSha(state.headSha)) return full("the previous head is not a commit SHA");
+		fetchIfMissing(repoPath, state.headSha);
+		if (git(["merge-base", state.headSha, headSha], repoPath) !== state.headSha) {
+			return full(`the previous head ${prev7} is not an ancestor of this head (rebase or force-push)`);
+		}
+		if (git(["rev-list", "--merges", "--max-count=1", `${state.headSha}..${headSha}`], repoPath)) {
+			return full(`the changes since ${prev7} include a merge commit`);
+		}
+		const diff = prDiffFromShas(repoPath, state.headSha, headSha);
+		const deltaLines = changedLineCount(diff.patch);
+		const prLines = changedLineCount(prPatch);
+		if (prLines === 0 || deltaLines > MAX_DELTA_SHARE * prLines) {
+			return full(`the changes since ${prev7} are ${deltaLines} of the pull request's ${prLines} changed lines, over the ${MAX_DELTA_SHARE * 100}% limit`);
+		}
+		return {
+			kind: "delta",
+			reason: `changes since ${prev7} (${deltaLines} of ${prLines} changed lines), ${priors.length} prior finding${priors.length === 1 ? "" : "s"} to re-check`,
+			delta: { prevHead: state.headSha, patch: diff.patch, patchStat: diff.patchStat, changedFiles: diff.changedFiles },
+			priors,
+		};
+	} catch (err) {
+		// git text stays in the log; the posted reason stays generic.
+		process.stderr.write(`needlefish: could not decide the round scope: ${err instanceof Error ? err.message : String(err)}\n`);
+		return full("could not decide whether a delta round is safe");
+	}
+}
+
+// A delta round links a prior finding by its re-check's echoed index, never by
+// matchFindings. A linked finding is still open and gets no new inline comment.
+function linkedByOutcomes(
+	findings: readonly Finding[],
+	outcomes: readonly PriorOutcome[],
+): MatchResult & { readonly recheck: RecheckCounts } {
+	const open = new Set<Finding>();
+	const recheck = { fixed: 0, not_reproduced: 0, inconclusive: 0 };
+	for (const outcome of outcomes) {
+		if (outcome.status === "still_open") open.add(outcome.finding);
+		else recheck[outcome.status]++;
+	}
+	return {
+		fresh: findings.filter((f) => !open.has(f)),
+		open: findings.filter((f) => open.has(f)),
+		unmatched: [],
+		recheck,
+	};
+}
+
+function roundLine(scope: RoundScope, outcomes: readonly PriorOutcome[]): string {
+	if (scope.kind === "full") return `Full re-review: ${scope.reason}.`;
+	const total = scope.priors.length;
+	const checked = outcomes.filter((outcome) => outcome.status !== "inconclusive").length;
+	const priors = total === 0
+		? "no prior findings to re-check"
+		: `re-checked ${checked} of ${total} prior finding${total === 1 ? "" : "s"} at this head`;
+	return `Delta round: covered the changes since ${scope.delta.prevHead.slice(0, 7)}; ${priors}. The rest of the pull request was last fully reviewed at an earlier head.`;
+}
+
+// Without a scope (delta rounds off, --recheck, a first review) this is the
+// pre-delta line.
+function reviewTarget(
+	prNumber: number,
+	mergeBase: string,
+	headSha: string,
+	scope: RoundScope | null,
+	outcomes: readonly PriorOutcome[],
+): string {
+	if (!scope) return `Review target: PR #${prNumber} ${mergeBase}..${headSha}`;
+	const base = scope.kind === "delta" ? scope.delta.prevHead : mergeBase;
+	return `Review target: PR #${prNumber} ${base}..${headSha}\n${roundLine(scope, outcomes)}`;
 }
 
 type InlineComment = {
@@ -925,7 +1141,7 @@ export function findPreviousReview(
 	repo: string,
 	prNumber: number,
 	expectedAppId: number | null = null,
-): { id: number; state: RoundState } | null {
+): { id: number; state: RoundState; newerUnreadable?: true } | null {
 	const reviews = readReviews(repo, prNumber);
 	// TRUST BOUNDARY. What this function returns decides two things in
 	// runGithub: (a) the same-head dedupe, which returns *before* the model
@@ -941,11 +1157,24 @@ export function findPreviousReview(
 	// bot identities, which can cause an extra review but never a suppressed
 	// one — the safe direction here, unlike the cosmetic cleanup path.
 	const selfLogin = authenticatedLogin();
+	// A newer review whose state this version cannot read (a later format, or a
+	// damaged marker) hides what that round found. The scan still walks on, as
+	// it always did; a delta round must not build on what it then returns. Only
+	// a review this run's identity could have written counts: anyone can post
+	// one. With an App pin the exact login comes from the unreadable receipt,
+	// so every Bot-typed author counts.
+	let newerUnreadable = false;
 	for (let i = reviews.length - 1; i >= 0; i--) {
 		const item = reviews[i];
 		if (!isRecord(item)) continue;
-		const state = parseState(stringField(item, "body"));
-		if (!state) continue;
+		const body = stringField(item, "body");
+		const state = parseState(body);
+		if (!state) {
+			if (body.includes(STATE_PREFIX) && (expectedAppId === null
+				? isTrustedStateAuthor(item, selfLogin)
+				: nestedString(item, "user", "type") === "Bot")) newerUnreadable = true;
+			continue;
+		}
 		const id = item.id;
 		if (typeof id !== "number") continue;
 		if (expectedAppId !== null) {
@@ -956,17 +1185,18 @@ export function findPreviousReview(
 			const check = checks.find((check) => check.id === state.delivery.checkId);
 			if (!isTrustedStateAuthor(item, selfLogin, customAppBotLogin(check?.app, expectedAppId))) continue;
 		} else if (!isTrustedStateAuthor(item, selfLogin)) continue;
-		return { id, state };
+		return { id, state, ...(newerUnreadable ? { newerUnreadable } : {}) };
 	}
 	return null;
 }
 
 // Explain trusts prior findings only from a delivered round: a v2 receipt whose
-// owned check completed. Legacy and undelivered markers give it no context.
+// owned check completed. Legacy and undelivered markers give it no context, and
+// delta-round fields never reach it.
 export function findDeliveredReview(repo: string, prNumber: number, expectedAppId: number | null): RoundState | null {
 	const previous = findPreviousReview(repo, prNumber, expectedAppId);
 	if (previous?.state.v !== 2) return null;
-	return deliveredVerdict(previous.state, readCheckRuns(repo, previous.state.headSha), prNumber, expectedAppId) !== null ? previous.state : null;
+	return deliveredVerdict(previous.state, readCheckRuns(repo, previous.state.headSha), prNumber, expectedAppId) !== null ? legacyState(previous.state) : null;
 }
 
 function ownedCheckAppId(app: unknown, expectedAppId: number | null): number | null {
@@ -1191,13 +1421,16 @@ function buildRoundCommentBody(
 	fates: PriorFateCounts,
 	open: readonly Finding[],
 	newCount: number,
+	recheck?: RecheckCounts,
+	roundNote?: string,
 ): string {
 	const lines: string[] = [];
-	const counts = priorFateParts(fates);
+	const counts = [...priorFateParts(fates), ...(recheck ? recheckParts(recheck) : [])];
 	counts.push(`❌ ${open.length} still open`, `🆕 ${newCount} new`);
 	lines.push(
 		`**Needlefish re-review** @ ${headSha.slice(0, 7)} — ${counts.join(" · ")} → ${VERDICT_HEADLINE_WORD[result.verdict]}`,
 	);
+	if (roundNote) lines.push(roundNote);
 	if (open.length > 0) {
 		const top = sortBySeverity(open)[0];
 		const loc = top.file ? ` (${top.file}:${top.lineStart})` : "";
@@ -1838,14 +2071,44 @@ export async function runGithub(
 			focus: null,
 			agentsMd: readAgentsAt(repoPath, headSha),
 		});
-		const resolvedOpts = resolveConnectionOptions(opts, repoPath, process.env, !isDocsOnlyFastPath(bundle));
+		const deltaRounds = envFlagOn("NEEDLEFISH_DELTA_ROUNDS");
+		// --recheck and a first review never reach decideRoundScope, so their
+		// prompts and visible posts stay what they were before delta rounds
+		// existed. Only their state marker gains the delta fields.
+		// The delivered receipt is not the last word when a newer review holds a
+		// state this version cannot read, or when a later round on the previous
+		// head or a --recheck of this head delivered no verdict.
+		const superseded = !prev
+			? null
+			: prev.newerUnreadable
+				? "a newer review holds a state this version cannot read"
+				: previousChecks && hasNewerRound(prev.state, previousChecks, prNumber)
+					? `a later round at ${prev.state.headSha.slice(0, 7)} did not deliver a verdict`
+					: priorRounds.some((prior) => prior.recheck)
+						? "a --recheck of this head did not deliver a verdict"
+						: null;
+		const scope: RoundScope | null = !deltaRounds || recheck || !prev
+			? null
+			: superseded
+				? { kind: "full", reason: superseded }
+				: decideRoundScope(repoPath, prev.state, mergeBase, headSha, patch);
+		if (deltaRounds) {
+			process.stderr.write(`needlefish: ${scope?.kind ?? "full"} round: ${scope?.reason ?? (recheck ? "--recheck is a full re-review" : "no previous round to build on")}\n`);
+		}
+		const needsRunner = scope?.kind === "delta"
+			? !deltaRoundSkipsModel(bundle, scope)
+			: !isDocsOnlyFastPath(bundle);
+		const resolvedOpts = resolveConnectionOptions(opts, repoPath, process.env, needsRunner);
 
 		// Scope and base-tip fields are attached after review(): anything on
 		// the bundle reaches the model via {{BUNDLE}}, so human-facing surface
 		// data lives only on the result and the prompt stays byte-identical.
+		const reviewed: RoundResult = scope?.kind === "delta"
+			? await reviewDeltaRound(bundle, { delta: scope.delta, priors: scope.priors }, resolvedOpts)
+			: { result: await review(bundle, resolvedOpts), outcomes: [] };
 		const result: ReviewResult = {
-			...(await review(bundle, resolvedOpts)),
-			reviewTarget: `Review target: PR #${prNumber} ${mergeBase}..${headSha}`,
+			...reviewed.result,
+			reviewTarget: reviewTarget(prNumber, mergeBase, headSha, scope, reviewed.outcomes),
 			prNumber,
 			prBaseSha: baseSha,
 		};
@@ -1881,8 +2144,22 @@ export async function runGithub(
 			);
 		}
 
+		// With delta rounds on, every round, a first review included, records
+		// what the next delta round reads. A docs-only fast path ran no model, an
+		// incomplete round reached no verdict, and an inconclusive re-check left
+		// a prior (a P3 one included) out of the findings: none vouches for the
+		// whole pull request, so the round after it is full.
+		const deltaState = deltaRounds
+			? {
+					fullCoverage: !result.docsOnlyFastPath &&
+						!result.residualRisks.some((risk) => risk.blocks) &&
+						!reviewed.outcomes.some((outcome) => outcome.status === "inconclusive"),
+					mergeBase,
+				}
+			: undefined;
 		if (prev) {
-			const { fresh, open, unmatched } = matchFindings(
+			const linked = scope?.kind === "delta" ? linkedByOutcomes(result.findings, reviewed.outcomes) : null;
+			const { fresh, open, unmatched } = linked ?? matchFindings(
 				prev.state.findings,
 				result.findings,
 			);
@@ -1907,6 +2184,7 @@ export async function runGithub(
 				inlinedFindings: freshInlined,
 				openFindings: open,
 				priorFates: fates,
+				...(linked ? { recheck: linked.recheck } : {}),
 				// New = not matched to a previous-round key.
 				newCount: fresh.length,
 				repoSlug: repo,
@@ -1929,6 +2207,8 @@ export async function runGithub(
 						fates,
 						open,
 						renderOpts.newCount,
+						linked?.recheck,
+						scope ? roundLine(scope, reviewed.outcomes) : undefined,
 					),
 					pending.botLogin,
 				);
@@ -1958,7 +2238,7 @@ export async function runGithub(
 				prev.id,
 				renderMarkdown(freshResult, {
 					...renderOpts,
-					stateMarker: renderState(headSha, result.findings, delivery),
+					stateMarker: renderState(headSha, result.findings, delivery, deltaState),
 					omitCoverageGaps: true,
 				}),
 			);
@@ -2000,7 +2280,7 @@ export async function runGithub(
 				reviewId,
 				renderMarkdown(result, {
 					...renderOpts,
-					stateMarker: renderState(headSha, result.findings, delivery),
+					stateMarker: renderState(headSha, result.findings, delivery, deltaState),
 					omitCoverageGaps: true,
 				}),
 			);

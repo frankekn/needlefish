@@ -1,0 +1,262 @@
+import { normalizeFinding, normalizeReview } from "../shared/normalize.js";
+import type {
+	Bundle,
+	Category,
+	ChangedFile,
+	Finding,
+	RawReview,
+	Severity,
+} from "../shared/schema.js";
+import { loadPrompt } from "./prompts.js";
+
+// One finding of the previous round, read from its trusted state marker. The
+// state stores titles normalized to 60 characters and may cut whyItBreaks.
+export interface PriorFinding {
+	readonly severity: Severity;
+	readonly category: Category;
+	readonly file: string;
+	readonly lineStart: number;
+	readonly lineEnd: number;
+	readonly title: string;
+	readonly whyItBreaks: string;
+}
+
+// prevHead..head. The caller has checked that prevHead is an ancestor of head
+// with no merge commit between them.
+export interface DeltaDiff {
+	readonly prevHead: string;
+	readonly patch: string;
+	readonly patchStat: string;
+	readonly changedFiles: readonly ChangedFile[];
+}
+
+export type PriorOutcome =
+	| { readonly status: "still_open"; readonly finding: Finding }
+	| { readonly status: "fixed" | "not_reproduced" | "inconclusive" };
+
+type Disposition =
+	| { readonly status: "still_present"; readonly finding: Finding }
+	| { readonly status: "fixed" | "not_reproduced" }
+	| { readonly status: "invalid"; readonly reason: string };
+
+export interface Verification {
+	readonly review: RawReview;
+	readonly dispositions: ReadonlyMap<number, Disposition>;
+}
+
+export type VerificationOutcome =
+	| { readonly ok: true; readonly value: Verification }
+	| { readonly ok: false; readonly reason: string };
+
+export interface SettledPriors {
+	readonly review: RawReview;
+	readonly outcomes: readonly PriorOutcome[];
+}
+
+const BLOCKING: ReadonlySet<Severity> = new Set(["P0", "P1", "P2"]);
+const SEVERITY_RANK: Readonly<Record<Severity, number>> = { P0: 0, P1: 1, P2: 2, P3: 3 };
+const FINDING_TEXT_FIELDS = ["severity", "category", "file", "title", "whyItBreaks", "suggestedFix"] as const;
+const FINDING_OPTIONAL_TEXT_FIELDS = ["validation", "consumerFile"] as const;
+const FINDING_LINE_FIELDS = ["lineStart", "lineEnd", "consumerLine"] as const;
+
+export function deltaBundle(pr: Bundle, delta: DeltaDiff): Bundle {
+	return {
+		...pr,
+		baseSha: delta.prevHead,
+		patch: delta.patch,
+		patchStat: delta.patchStat,
+		changedFiles: delta.changedFiles,
+		round: {
+			kind: "follow_up",
+			previousHead: delta.prevHead,
+			mergeBase: pr.baseSha,
+			diff: "previousHead..headSha: only the changes since the previous review round",
+			outsideDiff:
+				"Code outside this diff is existing code that this diff can still break: consumers and producers of what it changed, including code this pull request added between mergeBase and previousHead. Trace into it at HEAD.",
+		},
+	};
+}
+
+export function verifyPrompt(
+	agentsMd: string,
+	priors: readonly PriorFinding[],
+	commits: { readonly mergeBase: string; readonly previousHead: string; readonly head: string },
+): string {
+	const values: Record<string, string> = {
+		AGENTS: agentsMd,
+		PRIOR_FINDINGS: JSON.stringify(
+			priors.map((prior, index) => ({ index, ...prior })),
+			null,
+			2,
+		),
+		MERGE_BASE: commits.mergeBase,
+		PREVIOUS_HEAD: commits.previousHead,
+		HEAD: commits.head,
+	};
+	// One pass, so placeholder text inside AGENTS.md or a prior finding is never substituted.
+	return loadPrompt("verify.md").replace(
+		/\{\{(AGENTS|PRIOR_FINDINGS|MERGE_BASE|PREVIOUS_HEAD|HEAD)\}\}/g,
+		(_, key: string) => values[key],
+	);
+}
+
+function isRecord(raw: unknown): raw is Record<string, unknown> {
+	return typeof raw === "object" && raw !== null && !Array.isArray(raw);
+}
+
+// normalizeFinding coerces: an object becomes the file "[object Object]" and
+// true becomes line 1. A coerced finding must not settle a prior, so the
+// re-check's finding is typed strictly first.
+function reEmittedFinding(raw: unknown, prior: PriorFinding): Finding {
+	if (!isRecord(raw)) throw new Error("malformed finding: not an object");
+	const absent = (field: string): boolean => raw[field] === undefined || raw[field] === null;
+	for (const field of FINDING_TEXT_FIELDS) {
+		if (typeof raw[field] !== "string") throw new Error(`malformed finding: ${field} is not text`);
+	}
+	for (const field of FINDING_OPTIONAL_TEXT_FIELDS) {
+		if (!absent(field) && typeof raw[field] !== "string") throw new Error(`malformed finding: ${field} is not text`);
+	}
+	for (const field of FINDING_LINE_FIELDS) {
+		if (field !== "lineStart" && absent(field)) continue;
+		if (!Number.isInteger(raw[field])) throw new Error(`malformed finding: ${field} is not a whole number`);
+	}
+	// normalizeFinding rejects a missing confidence where it matters.
+	if (!absent("confidence") && typeof raw.confidence !== "number") {
+		throw new Error("malformed finding: confidence is not a number");
+	}
+	const finding = normalizeFinding(raw);
+	// A re-check confirms or refutes a prior; lowering its severity is the
+	// critic's call. The prior's severity is the floor, and the raised finding
+	// must pass the admission every finding of that severity does.
+	return SEVERITY_RANK[prior.severity] < SEVERITY_RANK[finding.severity]
+		? normalizeFinding({ ...raw, severity: prior.severity })
+		: finding;
+}
+
+function parseDisposition(item: Record<string, unknown>, prior: PriorFinding): Disposition {
+	const status = item.disposition;
+	if (status === "still_present") {
+		try {
+			return { status, finding: reEmittedFinding(item.finding, prior) };
+		} catch (err) {
+			if (!(err instanceof Error)) throw err;
+			return {
+				status: "invalid",
+				reason: `the re-check returned still_present without an admissible finding (${err.message.slice(0, 150)})`,
+			};
+		}
+	}
+	if (status !== "fixed" && status !== "not_reproduced") {
+		return { status: "invalid", reason: "the re-check returned an unrecognized disposition" };
+	}
+	if (typeof item.evidence !== "string" || !item.evidence.trim()) {
+		return { status: "invalid", reason: `the re-check returned ${status} without evidence` };
+	}
+	return { status };
+}
+
+// Envelope errors throw so runJsonPrompt re-asks. A bad entry only loses its
+// own prior, which settlePriors then fails closed.
+export function parseVerification(raw: unknown, priors: readonly PriorFinding[]): Verification {
+	if (!isRecord(raw)) throw new Error("malformed verification output: not an object");
+	if (!Array.isArray(raw.dispositions)) {
+		throw new Error("malformed verification output: dispositions missing or not an array");
+	}
+	const base = normalizeReview({
+		summary: raw.summary,
+		findings: [],
+		checked: raw.checked,
+		// normalizeReview reads a `blocks` that is not a boolean as non-blocking.
+		// A re-check's doubt about a prior must not be lost that way.
+		residual_risks: Array.isArray(raw.residual_risks)
+			? raw.residual_risks.map((risk: unknown) =>
+				isRecord(risk) && typeof risk.blocks !== "boolean" ? { ...risk, blocks: true } : risk)
+			: raw.residual_risks,
+	});
+	const dispositions = new Map<number, Disposition>();
+	for (const item of raw.dispositions) {
+		if (!isRecord(item)) continue;
+		const index = item.index;
+		if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= priors.length) continue;
+		dispositions.set(
+			index,
+			dispositions.has(index)
+				? { status: "invalid", reason: "the re-check returned more than one disposition" }
+				: parseDisposition(item, priors[index]),
+		);
+	}
+	const findings = [...dispositions.values()].flatMap((d) =>
+		d.status === "still_present" ? [d.finding] : [],
+	);
+	return { review: { ...base, findings }, dispositions };
+}
+
+// The critic restores a kept finding's content from its candidate, so a
+// surviving re-emitted finding is field-for-field the verifier's.
+function restoredFrom(kept: Finding, candidate: Finding): boolean {
+	return (
+		kept.file === candidate.file &&
+		kept.lineStart === candidate.lineStart &&
+		kept.lineEnd === candidate.lineEnd &&
+		kept.category === candidate.category &&
+		kept.title === candidate.title &&
+		kept.whyItBreaks === candidate.whyItBreaks &&
+		kept.suggestedFix === candidate.suggestedFix
+	);
+}
+
+// A prior is linked only to its own re-emitted finding. A different finding at
+// the same place can be a second defect, so it never stands in for a prior the
+// critic dropped, and no finding the critic kept is dropped here. A P0-P2 prior
+// leaves the blocking set only as fixed or not_reproduced: when the critic
+// drops its finding or keeps it below P2 (which a misattributed neighbor also
+// looks like), the prior is unsettled. Every unsettled P0-P2 prior becomes a
+// blocking residual risk.
+export function settlePriors(
+	final: RawReview,
+	priors: readonly PriorFinding[],
+	verification: VerificationOutcome | null,
+): SettledPriors {
+	const dispositions: ReadonlyMap<number, Disposition> = verification?.ok
+		? verification.value.dispositions
+		: new Map();
+	const linked = new Map<number, Finding>();
+	const lowered = new Set<number>();
+	const taken = new Set<Finding>();
+	for (const [index, disposition] of dispositions) {
+		if (disposition.status !== "still_present") continue;
+		const hit = final.findings.find((f) => !taken.has(f) && restoredFrom(f, disposition.finding));
+		if (!hit) continue;
+		taken.add(hit);
+		if (BLOCKING.has(priors[index].severity) && !BLOCKING.has(hit.severity)) lowered.add(index);
+		else linked.set(index, hit);
+	}
+	const residuals = [...final.residual_risks];
+	const outcomes = priors.map((prior, index): PriorOutcome => {
+		const finding = linked.get(index);
+		if (finding) return { status: "still_open", finding };
+		const disposition = dispositions.get(index);
+		if (disposition?.status === "fixed" || disposition?.status === "not_reproduced") {
+			return { status: disposition.status };
+		}
+		const reason = !verification
+			? "no re-check ran"
+			: !verification.ok
+				? verification.reason
+				: !disposition
+					? "the re-check returned no disposition for it"
+					: disposition.status === "invalid"
+						? disposition.reason
+						: lowered.has(index)
+							? "the re-check confirmed it at this head, but the critic kept the re-emitted finding only as non-blocking"
+							: "the re-check confirmed it at this head, but the critic did not keep the re-emitted finding";
+		if (BLOCKING.has(prior.severity)) {
+			residuals.push({
+				text: `Prior ${prior.severity} finding "${prior.title}" (${prior.file}:${prior.lineStart}) was not settled by this round: ${reason}. Confirm it by hand before merging.`,
+				blocks: true,
+			});
+		}
+		return { status: "inconclusive" };
+	});
+	return { review: { ...final, residual_risks: residuals }, outcomes };
+}

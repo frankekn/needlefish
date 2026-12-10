@@ -7,6 +7,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	readdirSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -30,7 +31,10 @@ import {
 	isLooselyBotShaped,
 	isTrustedStateAuthor,
 	findPreviousReview,
+	findDeliveredReview,
+	decideRoundScope,
 	type FindingKey,
+	type RoundState,
 	runGithub,
 } from "./github";
 import type { Finding } from "../shared/schema";
@@ -66,6 +70,9 @@ type FixtureOptions = {
 	readonly prNumber: number;
 	readonly rawReview: string;
 	readonly readmeContent?: string;
+	// Commit README.md with this content before the feature commit, so the
+	// feature head's parent can stand for a previous round's head.
+	readonly priorFeatureContent?: string;
 	readonly staleHeadAfterReview?: boolean;
 	// Report the PR state as 'closed' from the first pull fetch (entry skip).
 	readonly closedPr?: boolean;
@@ -249,6 +256,7 @@ function setupFixture(t: TestContext, opts: FixtureOptions): Fixture {
 		openaiKey: process.env.OPENAI_API_KEY,
 		openaiBase: process.env.OPENAI_BASE_URL,
 		allowUntrusted: process.env.NEEDLEFISH_ALLOW_UNTRUSTED_AUTHOR,
+		deltaRounds: process.env.NEEDLEFISH_DELTA_ROUNDS,
 		exitCode: process.exitCode,
 	};
 	t.after(() => {
@@ -285,6 +293,8 @@ function setupFixture(t: TestContext, opts: FixtureOptions): Fixture {
 		if (previous.allowUntrusted === undefined)
 			delete process.env.NEEDLEFISH_ALLOW_UNTRUSTED_AUTHOR;
 		else process.env.NEEDLEFISH_ALLOW_UNTRUSTED_AUTHOR = previous.allowUntrusted;
+		if (previous.deltaRounds === undefined) delete process.env.NEEDLEFISH_DELTA_ROUNDS;
+		else process.env.NEEDLEFISH_DELTA_ROUNDS = previous.deltaRounds;
 		process.exitCode = previous.exitCode;
 		rmSync(tmp, { recursive: true, force: true });
 	});
@@ -292,6 +302,10 @@ function setupFixture(t: TestContext, opts: FixtureOptions): Fixture {
 	gitText(["branch", "-M", "main"], repo);
 	const baseSha = headSha(repo);
 	gitText(["checkout", "-b", "feature"], repo);
+	if (opts.priorFeatureContent !== undefined) {
+		writeFileSync(path.join(repo, "README.md"), opts.priorFeatureContent);
+		commitAll(repo, "previous round head");
+	}
 	writeFileSync(path.join(repo, "README.md"), opts.readmeContent ?? "feature\n");
 	if (opts.dependencyFile === true) {
 		writeFileSync(path.join(repo, "package.json"), '{"name":"fixture"}\n');
@@ -593,6 +607,7 @@ function setupFixture(t: TestContext, opts: FixtureOptions): Fixture {
 	// the 5s production default when a test deliberately fails the runner.
 	process.env.NEEDLEFISH_RETRY_MS = "1";
 	delete process.env.NEEDLEFISH_ALLOW_UNTRUSTED_AUTHOR;
+	delete process.env.NEEDLEFISH_DELTA_ROUNDS;
 	return {
   prNumber: opts.prNumber,
 		postLog,
@@ -5175,4 +5190,742 @@ test("a newer same-head pass still covers an older terminated check", async (t) 
 	]));
 	await runGithub(fixture.repo, 109, { timeoutMs: 1000 });
 	assert.equal(runnerInvocationCount(fixture), 0, "a newer pass must still dedupe");
+});
+
+// --- Delta-scoped later rounds (NEEDLEFISH_DELTA_ROUNDS) ---
+
+// The previous round reviewed HEAD~1. The changes since then touch one line,
+// while the pull request adds all forty.
+const DELTA_HEAD_README = FORTY_LINES.replace("line 40\n", "line 40 changed\n");
+const PRIOR_P1 = mkFinding({
+	severity: "P1",
+	title: "Line five breaks the parser",
+	lineStart: 5,
+	lineEnd: 5,
+	whyItBreaks: "Line five is parsed as a header.",
+});
+
+type DeltaFixture = {
+	readonly fixture: Fixture;
+	readonly prNumber: number;
+	readonly prevHead: string;
+	readonly mergeBase: string;
+	readonly stderr: () => string;
+};
+
+type RunSnapshot = { readonly posts: readonly Post[]; readonly prompts: string };
+
+function captureStderr(t: TestContext): () => string {
+	let seen = "";
+	t.mock.method(process.stderr, "write", (chunk: string | Uint8Array) => {
+		seen += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+		return true;
+	});
+	return () => seen;
+}
+
+function deltaFixture(
+	t: TestContext,
+	prNumber: number,
+	runnerOutput: unknown,
+	opts: { readonly flag?: boolean; readonly priorFeatureContent?: string } = {},
+): DeltaFixture {
+	const fixture = setupFixture(t, {
+		prNumber,
+		rawReview: JSON.stringify(runnerOutput),
+		priorFeatureContent: opts.priorFeatureContent ?? FORTY_LINES,
+		readmeContent: DELTA_HEAD_README,
+	});
+	if (opts.flag !== false) process.env.NEEDLEFISH_DELTA_ROUNDS = "1";
+	return {
+		fixture,
+		prNumber,
+		prevHead: gitText(["rev-parse", "HEAD~1"], fixture.repo),
+		mergeBase: gitText(["merge-base", "main", "HEAD"], fixture.repo),
+		stderr: captureStderr(t),
+	};
+}
+
+function seedRoundState(
+	d: DeltaFixture,
+	findings: readonly Finding[],
+	opts: {
+		readonly prevHead?: string;
+		readonly delta?: { readonly fullCoverage: boolean; readonly mergeBase: string } | null;
+		readonly forge?: (marker: string) => string;
+	} = {},
+): void {
+	const prevHead = opts.prevHead ?? d.prevHead;
+	const delta = opts.delta === undefined ? { fullCoverage: true, mergeBase: d.mergeBase } : opts.delta;
+	const marker = renderState(prevHead, findings, FIXTURE_RECEIPT, delta ?? undefined);
+	const posted = opts.forge ? opts.forge(marker) : marker;
+	if (opts.forge) assert.notEqual(posted, marker, "positive control: the forgery changed the marker");
+	seedReviews(d.fixture.reviewsState, [
+		{
+			id: 1,
+			body: "# Needlefish review\n\n" + posted + "\n",
+			user: { login: "github-actions[bot]", type: "Bot" },
+		},
+	]);
+	seedCompletedVerdictCheck(d.fixture, prevHead);
+}
+
+// The stub runner gives every pass the same answer. The review and critic
+// passes read its findings; the re-check pass reads its dispositions.
+function deltaOutput(findings: readonly Finding[], dispositions: unknown): unknown {
+	return { summary: "reviewed", findings, checked: ["read the change"], residual_risks: [], dispositions };
+}
+
+function promptsOf(fixture: Fixture): { readonly review: string[]; readonly verify: string[]; readonly all: string } {
+	const all = existsSync(fixture.promptLog) ? readFileSync(fixture.promptLog, "utf8") : "";
+	const list = all.split("\n<<<PROMPT-END>>>\n").filter(Boolean);
+	return {
+		review: list.filter((p) => p.includes("strict local PR review agent")),
+		verify: list.filter((p) => p.includes("re-checking findings that an earlier review round")),
+		all,
+	};
+}
+
+function finalReviewBody(d: DeltaFixture): string {
+	const [body] = readReviewBodies(d.fixture.reviewsState);
+	assert.ok(body?.includes("Review target"), "the round rewrote the review body");
+	return body;
+}
+
+function inlineReviewPosts(d: DeltaFixture): readonly Post[] {
+	return readPosts(d.fixture.postLog).filter(
+		(p) => p.args.includes("POST") && p.args.includes("repos/frankekn/needlefish/pulls/" + d.prNumber + "/reviews"),
+	);
+}
+
+function assertFullRound(d: DeltaFixture, reason: string): void {
+	const prompts = promptsOf(d.fixture);
+	assert.equal(prompts.review.length, 1);
+	assert.ok(prompts.review[0].includes("+line 5\n"), "a full round reviews the whole pull request");
+	assert.ok(!prompts.all.includes("follow_up"), "a full round carries no round context");
+	assert.equal(prompts.verify.length, 0, "a full round runs no re-check pass");
+	assert.ok(d.stderr().includes("needlefish: full round: " + reason + "\n"), d.stderr());
+	assert.ok(finalReviewBody(d).includes("Full re-review: " + reason + "."), "the reason is posted");
+}
+
+function deltaLine(prevHead: string, checked: number, total: number): string {
+	return "Delta round: covered the changes since " + prevHead.slice(0, 7) + "; re-checked " + checked + " of " + total +
+		" prior finding" + (total === 1 ? "" : "s") + " at this head. The rest of the pull request was last fully reviewed at an earlier head.";
+}
+
+// What one run sent to GitHub and to the model. The round ID, the timestamps,
+// and the runner's throwaway clone path differ between any two runs by design.
+function runSnapshot(fixture: Fixture): RunSnapshot {
+	const stable = (text: string): string =>
+		text
+			.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<round-id>")
+			.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, "<time>")
+			.replace(/needlefish-managed-[A-Za-z0-9]{6}/g, "needlefish-managed-<tmp>");
+	return {
+		posts: readPosts(fixture.postLog).map((p) => ({ args: p.args.map(stable), payload: stable(p.payload) })),
+		prompts: existsSync(fixture.promptLog) ? stable(readFileSync(fixture.promptLog, "utf8")) : "",
+	};
+}
+
+// Fails with the first place the two runs differ.
+function assertSameRun(on: RunSnapshot, off: RunSnapshot): void {
+	const flat = (s: RunSnapshot): string =>
+		[...s.posts.map((p) => p.args.join(" ") + "\n" + p.payload), s.prompts].join("\n<<<NEXT>>>\n");
+	const a = flat(on);
+	const b = flat(off);
+	let i = 0;
+	while (i < a.length && a[i] === b[i]) i++;
+	assert.ok(a === b, "delta rounds on differs from off at " + i + ":\n on: " + JSON.stringify(a.slice(Math.max(0, i - 160), i + 160)) +
+		"\noff: " + JSON.stringify(b.slice(Math.max(0, i - 160), i + 160)));
+}
+
+type V2State = Extract<RoundState, { readonly v: 2 }>;
+
+// A run with its state marker reduced to the pre-delta fields, and the state it
+// persisted. With delta rounds on, --recheck and a first review may differ
+// from off only in the marker's delta fields.
+function splitState(s: RunSnapshot): { readonly run: RunSnapshot; readonly state: V2State } {
+	let persisted: V2State | null = null;
+	const posts = s.posts.map((p) => {
+		if (!p.payload.includes("needlefish-state")) return p;
+		const { body } = JSON.parse(p.payload) as { body: string };
+		const state = parseState(body);
+		assert.ok(state?.v === 2);
+		persisted = state;
+		return {
+			args: p.args,
+			payload: JSON.stringify({
+				body: body.slice(0, body.lastIndexOf("<!-- needlefish-state:")),
+				headSha: state.headSha,
+				delivery: state.delivery,
+				findings: state.findings.map(({ file, lineStart, category, title }) => ({ file, lineStart, category, title })),
+			}),
+		};
+	});
+	assert.ok(persisted, "positive control: the run persisted a state marker");
+	return { run: { posts, prompts: s.prompts }, state: persisted };
+}
+
+// Off writes the pre-delta marker; on adds only the delta fields to it.
+function assertOnlyStateDiffers(on: RunSnapshot, off: RunSnapshot, mergeBase: string): V2State {
+	const a = splitState(on);
+	const b = splitState(off);
+	assertSameRun(a.run, b.run);
+	assert.equal(b.state.fullCoverage, undefined, "off keeps the pre-delta marker");
+	assert.equal(b.state.mergeBase, undefined);
+	assert.ok(b.state.findings.every((f) => f.severity === undefined && f.why === undefined));
+	assert.equal(a.state.mergeBase, mergeBase);
+	assert.ok(a.state.findings.every((f) => f.severity !== undefined && f.lineEnd !== undefined && f.why !== undefined));
+	return a.state;
+}
+
+// Runs once with delta rounds off and once on, each from the same stub state.
+async function offThenOn(fixture: Fixture, recheck = false): Promise<{ readonly off: RunSnapshot; readonly on: RunSnapshot }> {
+	const dir = path.dirname(fixture.postLog);
+	const files = (): string[] => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+	const saved = new Map(files().map((name) => [name, readFileSync(path.join(dir, name))]));
+	delete process.env.NEEDLEFISH_DELTA_ROUNDS;
+	await runGithub(fixture.repo, fixture.prNumber, { timeoutMs: 1000 }, recheck);
+	const off = runSnapshot(fixture);
+	for (const name of files()) if (!saved.has(name)) rmSync(path.join(dir, name));
+	for (const [name, data] of saved) writeFileSync(path.join(dir, name), data);
+	process.env.NEEDLEFISH_DELTA_ROUNDS = "1";
+	await runGithub(fixture.repo, fixture.prNumber, { timeoutMs: 1000 }, recheck);
+	return { off, on: runSnapshot(fixture) };
+}
+
+test("delta rounds off: a later round keeps today's prompts, posts, and state shape after a delta-capable state", async (t) => {
+	const d = deltaFixture(t, 951, deltaOutput([PRIOR_P1], []), { flag: false });
+	seedRoundState(d, [PRIOR_P1]);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	const prompts = promptsOf(d.fixture);
+	assert.equal(prompts.review.length, 1);
+	assert.ok(prompts.review[0].includes("+line 5\n"));
+	assert.equal(prompts.verify.length, 0);
+	assert.ok(!prompts.all.includes("follow_up"));
+	assert.doesNotMatch(d.stderr(), /needlefish: (full|delta) round: /);
+	const body = finalReviewBody(d);
+	assert.doesNotMatch(body, /Delta round|Full re-review|re-checked/);
+	const state = parseState(body);
+	assert.ok(state?.v === 2);
+	assert.ok(body.endsWith(renderState(d.fixture.headSha, [PRIOR_P1], state.delivery) + "\n"), "the state marker keeps the pre-delta shape");
+});
+
+test("delta rounds on: a first review prompts and posts what delta rounds off does, and its state marker seeds a delta round 2", async (t) => {
+	const fixture = setupFixture(t, { prNumber: 952, rawReview: defaultRawReview(), readmeContent: FORTY_LINES });
+	const stderr = captureStderr(t);
+	const mergeBase = gitText(["merge-base", "main", "HEAD"], fixture.repo);
+
+	const { off, on } = await offThenOn(fixture);
+
+	assert.ok(off.posts.length > 0 && off.prompts.length > 0, "positive control: the run posted and prompted");
+	const state = assertOnlyStateDiffers(on, off, mergeBase);
+	assert.equal(state.fullCoverage, true);
+	assert.ok(stderr().includes("needlefish: full round: no previous round to build on\n"));
+
+	writeFileSync(path.join(fixture.repo, "README.md"), DELTA_HEAD_README);
+	commitAll(fixture.repo, "round 2");
+	const head = headSha(fixture.repo);
+	const scope = decideRoundScope(fixture.repo, state, mergeBase, head, gitText(["diff", mergeBase + ".." + head], fixture.repo));
+	assert.equal(scope.kind, "delta", scope.reason);
+});
+
+test("delta rounds on: --recheck prompts and posts what delta rounds off does, even after a delta-capable state, and records what the next round needs", async (t) => {
+	const d = deltaFixture(t, 953, deltaOutput([PRIOR_P1], [{ index: 0, disposition: "fixed", evidence: "README.md:5" }]), { flag: false });
+	seedRoundState(d, [PRIOR_P1]);
+
+	const { off, on } = await offThenOn(d.fixture, true);
+
+	assert.ok(off.posts.length > 0, "positive control: the run posted");
+	assert.equal(assertOnlyStateDiffers(on, off, d.mergeBase).fullCoverage, true);
+	assert.ok(d.stderr().includes("needlefish: full round: --recheck is a full re-review\n"));
+});
+
+test("delta rounds on: a same-head re-run keeps today's dedupe", async (t) => {
+	const d = deltaFixture(t, 977, deltaOutput([PRIOR_P1], []), { flag: false });
+	seedRoundState(d, [PRIOR_P1], { prevHead: d.fixture.headSha });
+
+	const { off, on } = await offThenOn(d.fixture);
+
+	assertSameRun(on, off);
+	assert.equal(runnerInvocationCount(d.fixture), 0, "the reviewed head is not reviewed again");
+});
+
+test("delta rounds on: a same-head recovery re-run prompts and posts what delta rounds off does", async (t) => {
+	const fixture = setupFixture(t, { prNumber: 980, rawReview: defaultRawReview() });
+	const stderr = captureStderr(t);
+	// A delta-capable marker for this very head from a run whose delivery never completed: no check run exists.
+	const marker = renderState(fixture.headSha, [mkFinding()], FIXTURE_RECEIPT, { fullCoverage: true, mergeBase: fixture.headSha });
+	seedReviews(fixture.reviewsState, [
+		{ id: 1, body: "# Needlefish review\n\n" + marker + "\n", user: { login: "github-actions[bot]", type: "Bot" } },
+	]);
+
+	const { off, on } = await offThenOn(fixture);
+
+	assert.ok(off.posts.length > 0 && off.prompts.length > 0, "positive control: the undelivered marker got its recovery review");
+	assertOnlyStateDiffers(on, off, gitText(["merge-base", "main", "HEAD"], fixture.repo));
+	assert.ok(stderr().includes("needlefish: full round: no previous round to build on\n"));
+});
+
+test("delta rounds on: a later round on the previous head that delivered no verdict gives a full round", async (t) => {
+	const d = deltaFixture(t, 981, deltaOutput([], []));
+	seedRoundState(d, []);
+	// After the delivered review of the previous head, a --recheck of it failed.
+	writeFileSync(d.fixture.checksState, JSON.stringify([
+		{ ...receiptRoundCheck(d.fixture, 1, "success", "Needlefish: pass", "fixture-round"), head_sha: d.prevHead },
+		{
+			...receiptRoundCheck(d.fixture, 2, "failure", "Needlefish: review failed"),
+			head_sha: d.prevHead,
+			external_id: JSON.stringify({ v: 2, prNumber: d.prNumber, roundId: "round-2", runId: "fixture-run", recheck: true }),
+		},
+	]));
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assertFullRound(d, "a later round at " + d.prevHead.slice(0, 7) + " did not deliver a verdict");
+});
+
+test("delta rounds on: a --recheck of this head that delivered no verdict gives a full round", async (t) => {
+	const d = deltaFixture(t, 983, deltaOutput([], []));
+	seedRoundState(d, []);
+	writeFileSync(d.fixture.checksState, JSON.stringify([
+		{ ...receiptRoundCheck(d.fixture, 1, "success", "Needlefish: pass", "fixture-round"), head_sha: d.prevHead },
+		{
+			...receiptRoundCheck(d.fixture, 2, "failure", "Needlefish: review failed"),
+			external_id: JSON.stringify({ v: 2, prNumber: d.prNumber, roundId: "round-2", runId: "fixture-run", recheck: true }),
+		},
+	]));
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assertFullRound(d, "a --recheck of this head did not deliver a verdict");
+});
+
+for (const [name, user, full] of [
+	["this run's identity", { login: "github-actions[bot]", type: "Bot" }, true],
+	["another author", { login: "someone-else", type: "User" }, false],
+] as const) {
+	test("delta rounds on: a newer review by " + name + " whose state cannot be read gives a " + (full ? "full" : "delta") + " round", async (t) => {
+		const d = deltaFixture(t, full ? 984 : 986, deltaOutput([], []));
+		seedRoundState(d, []);
+		const [older] = JSON.parse(readFileSync(d.fixture.reviewsState, "utf8")) as unknown[];
+		seedReviews(d.fixture.reviewsState, [
+			older,
+			{
+				id: 2,
+				body: '# Needlefish review\n\n<!-- needlefish-state: {"v":3,"headSha":"' + d.fixture.headSha + '","findings":[]} -->\n',
+				user,
+			},
+		]);
+
+		await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+		if (full) assertFullRound(d, "a newer review holds a state this version cannot read");
+		else assert.match(d.stderr(), /needlefish: delta round: /, "anyone can post a review, so this one changes nothing");
+	});
+}
+
+test("delta rounds on: a P3 prior whose re-check failed is not lost: the round after it is full", async (t) => {
+	const p3 = mkFinding({ severity: "P3", title: "Line nine has a typo", lineStart: 9, lineEnd: 9, whyItBreaks: "Line nine is misspelled." });
+	// No dispositions list: the re-check output is malformed.
+	const d = deltaFixture(t, 985, { summary: "reviewed", findings: [], checked: ["read the change"], residual_risks: [] });
+	seedRoundState(d, [p3]);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	const body = finalReviewBody(d);
+	assert.ok(promptsOf(d.fixture).verify.length > 0, "positive control: this was a delta round with a re-check");
+	const state = parseState(body);
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, false);
+});
+
+test("delta rounds on: a round that left a blocking residual risk does not vouch for the whole pull request", async (t) => {
+	const fixture = setupFixture(t, {
+		prNumber: 987,
+		rawReview: JSON.stringify({
+			summary: "review",
+			findings: [],
+			checked: ["checked"],
+			residual_risks: [{ text: "The generated client could not be read.", blocks: true }],
+		}),
+		readmeContent: FORTY_LINES,
+	});
+	process.env.NEEDLEFISH_DELTA_ROUNDS = "1";
+
+	await runGithub(fixture.repo, fixture.prNumber, { timeoutMs: 1000 });
+
+	assert.match(String(lastCheckCompletion(readPosts(fixture.postLog)).output?.title), /^Needlefish: needs_human/, "positive control: the round was incomplete");
+	const state = parseState(readReviewBodies(fixture.reviewsState)[0] ?? "");
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, false);
+});
+
+test("delta rounds on: a docs-only review ran no model, so the round after it is full", async (t) => {
+	const fixture = setupFixture(t, { prNumber: 982, rawReview: defaultRawReview(), readmeContent: FORTY_LINES });
+	delete process.env.NEEDLEFISH_NO_FAST_PATH;
+	process.env.NEEDLEFISH_DELTA_ROUNDS = "1";
+	const mergeBase = gitText(["merge-base", "main", "HEAD"], fixture.repo);
+
+	await runGithub(fixture.repo, fixture.prNumber, { timeoutMs: 1000 });
+
+	assert.equal(runnerInvocationCount(fixture), 0, "positive control: the docs fast path ran no model");
+	const state = parseState(readReviewBodies(fixture.reviewsState)[0] ?? "");
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, false);
+	writeFileSync(path.join(fixture.repo, "README.md"), DELTA_HEAD_README);
+	commitAll(fixture.repo, "round 2");
+	const head = headSha(fixture.repo);
+	assert.deepEqual(decideRoundScope(fixture.repo, state, mergeBase, head, gitText(["diff", mergeBase + ".." + head], fixture.repo)), {
+		kind: "full",
+		reason: "the previous round at " + fixture.headSha.slice(0, 7) + " did not cover the whole pull request",
+	});
+});
+
+test("a delta-capable state posted by someone else never seeds a delta round", async (t) => {
+	const d = deltaFixture(t, 978, deltaOutput([], []));
+	seedReviews(d.fixture.reviewsState, [
+		{
+			id: 1,
+			body: "# Needlefish review\n\n" + renderState(d.prevHead, [PRIOR_P1], FIXTURE_RECEIPT, { fullCoverage: true, mergeBase: d.mergeBase }) + "\n",
+			user: { login: "mallory", type: "User" },
+		},
+	]);
+	seedCompletedVerdictCheck(d.fixture, d.prevHead);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	const prompts = promptsOf(d.fixture);
+	assert.equal(prompts.verify.length, 0);
+	assert.ok(!prompts.all.includes("follow_up"));
+	assert.ok(d.stderr().includes("needlefish: full round: no previous round to build on\n"));
+});
+
+test("a delta round reviews only the changes since the previous head, re-checks priors as data, and never shows the model its own posts", async (t) => {
+	const refound = mkFinding({ severity: "P1", title: "Header detection misreads line five", lineStart: 5, lineEnd: 5, whyItBreaks: "Line five still parses as a header." });
+	const d = deltaFixture(t, 954, deltaOutput([refound], [{ index: 0, disposition: "still_present", evidence: "README.md:5", finding: refound }]));
+	seedRoundState(d, [PRIOR_P1]);
+	writeFileSync(
+		d.fixture.issueCommentsState,
+		JSON.stringify([
+			{ id: 11, body: "**Needlefish re-review** OWN-POST-SENTINEL\n<!-- needlefish-round -->", user: { login: "github-actions[bot]", type: "Bot" } },
+			{ id: 12, body: "HUMAN-SENTINEL please look at line 40", user: { login: "frankekn", type: "User" } },
+		]),
+	);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	const prompts = promptsOf(d.fixture);
+	assert.equal(prompts.review.length, 1);
+	assert.ok(prompts.review[0].includes("+line 40 changed"));
+	assert.ok(!prompts.review[0].includes("+line 5\n"), "the review pass sees only the changes since the previous head");
+	assert.ok(prompts.review[0].includes('"kind": "follow_up"'));
+	assert.ok(prompts.review[0].includes('"previousHead": "' + d.prevHead + '"'));
+	assert.equal(prompts.verify.length, 1);
+	assert.ok(prompts.verify[0].includes(JSON.stringify("line five breaks the parser")), "the prior reaches the re-check as state data");
+	assert.ok(prompts.all.includes("HUMAN-SENTINEL"), "positive control: human PR comments reach the model");
+	assert.ok(!prompts.all.includes("OWN-POST-SENTINEL"), "own posts never reach the model");
+	assert.ok(!prompts.all.includes("needlefish-state"), "the state marker never reaches the model");
+	assert.ok(
+		d.stderr().includes("needlefish: delta round: changes since " + d.prevHead.slice(0, 7) + " (2 of 41 changed lines), 1 prior finding to re-check\n"),
+		d.stderr(),
+	);
+
+	assert.equal(inlineReviewPosts(d).length, 0, "a still-open prior gets no second inline comment");
+	const posts = readPosts(d.fixture.postLog);
+	const round = roundCommentBody(posts, d.prNumber);
+	assert.match(round, /❌ 1 still open · 🆕 0 new/);
+	assert.ok(round.includes(deltaLine(d.prevHead, 1, 1)));
+	const body = finalReviewBody(d);
+	assert.ok(body.includes("Review target: PR #954 " + d.prevHead + ".." + d.fixture.headSha));
+	assert.ok(body.includes(deltaLine(d.prevHead, 1, 1)));
+	const check = lastCheckCompletion(posts);
+	assert.notEqual(check.conclusion, "success");
+	assert.ok(String(check.output?.summary).includes(deltaLine(d.prevHead, 1, 1)));
+	const state = parseState(body);
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, true);
+	assert.equal(state.mergeBase, d.mergeBase);
+	assert.deepEqual(state.findings.map((f) => [f.severity, f.title]), [["P1", "header detection misreads line five"]]);
+});
+
+test("a delta round keeps a new finding on pull request code outside the delta and posts it inline", async (t) => {
+	const outside = mkFinding({ severity: "P2", title: "Line five no longer matches line forty", lineStart: 5, lineEnd: 5, whyItBreaks: "The changed line forty breaks what line five expects." });
+	const d = deltaFixture(t, 979, deltaOutput([outside], []));
+	seedRoundState(d, []);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assert.ok(d.stderr().includes("needlefish: delta round: changes since " + d.prevHead.slice(0, 7)), d.stderr());
+	assert.equal(promptsOf(d.fixture).verify.length, 0, "no priors, no re-check pass");
+	const inline = inlineReviewPosts(d);
+	assert.equal(inline.length, 1);
+	assert.deepEqual(parseReviewPayload(inline[0].payload).comments.map((c) => [c.path, c.line]), [["README.md", 5]]);
+	assert.equal(lastCheckCompletion(readPosts(d.fixture.postLog)).conclusion, "failure");
+});
+
+test("all priors re-checked as fixed plus a clean delta passes, and every surface says what was re-checked", async (t) => {
+	const d = deltaFixture(t, 955, deltaOutput([], [{ index: 0, disposition: "fixed", evidence: "README.md:5 no longer starts a header" }]));
+	seedRoundState(d, [PRIOR_P1]);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	const posts = readPosts(d.fixture.postLog);
+	const round = roundCommentBody(posts, d.prNumber);
+	assert.match(round, /✅ 1 fixed \(re-checked at this head\) · ❌ 0 still open · 🆕 0 new/);
+	assert.ok(round.includes(deltaLine(d.prevHead, 1, 1)));
+	assert.doesNotMatch(round, /not re-found/);
+	const check = lastCheckCompletion(posts);
+	assert.equal(check.conclusion, "success");
+	assert.ok(String(check.output?.summary).includes(deltaLine(d.prevHead, 1, 1)));
+	assert.match(finalReviewBody(d), /✅ 1 fixed \(re-checked at this head\)/);
+});
+
+test("a delta round whose re-check fails is never green and leaves the next round full", async (t) => {
+	const d = deltaFixture(t, 956, deltaOutput([], "not an array"));
+	seedRoundState(d, [PRIOR_P1]);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	const posts = readPosts(d.fixture.postLog);
+	assert.notEqual(lastCheckCompletion(posts).conclusion, "success");
+	const round = roundCommentBody(posts, d.prNumber);
+	assert.match(round, /❔ 1 re-check inconclusive/);
+	assert.ok(round.includes(deltaLine(d.prevHead, 0, 1)));
+	const body = finalReviewBody(d);
+	assert.match(body, /Prior P1 finding "line five breaks the parser" \(README\.md:5\) was not settled by this round: the re-check failed/);
+	const state = parseState(body);
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, false);
+});
+
+// --- §6.2: every doubt gives a full round, and the reason is posted ---
+
+test("a pre-delta v2 state gives a full round that prompts exactly like delta rounds off and records what the next round needs", async (t) => {
+	const d = deltaFixture(t, 957, deltaOutput([PRIOR_P1], []), { flag: false });
+	seedRoundState(d, [PRIOR_P1], { delta: null });
+
+	const { off, on } = await offThenOn(d.fixture);
+
+	assertSameRun({ ...on, posts: [] }, { ...off, posts: [] });
+	assertFullRound(d, "the previous round's state does not record what a delta round needs");
+	const state = parseState(finalReviewBody(d));
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, true);
+	assert.equal(state.mergeBase, d.mergeBase);
+});
+
+for (const [i, [name, forge]] of ([
+	["an unknown severity", (m: string) => m.replace('"severity":"P1"', '"severity":"P9"')],
+	["a coverage flag that is not a boolean", (m: string) => m.replace('"fullCoverage":true', '"fullCoverage":"yes"')],
+	["a merge base that is not a SHA", (m: string) => m.replace(/"mergeBase":"[0-9a-f]+"/, '"mergeBase":"main"')],
+	["a blank reason", (m: string) => m.replace(/"why":"[^"]*"/, '"why":"  "')],
+	["a line range that ends before it starts", (m: string) => m.replace('"lineEnd":5', '"lineEnd":4')],
+] as const).entries()) {
+	test("a delta state with " + name + " gives a full round", async (t) => {
+		const d = deltaFixture(t, 960 + i, deltaOutput([PRIOR_P1], []));
+		seedRoundState(d, [PRIOR_P1], { forge });
+
+		await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+		assertFullRound(d, "the previous round's state does not record what a delta round needs");
+	});
+}
+
+test("a previous round without full coverage gives a full round", async (t) => {
+	const d = deltaFixture(t, 970, deltaOutput([PRIOR_P1], []));
+	seedRoundState(d, [PRIOR_P1], { delta: { fullCoverage: false, mergeBase: d.mergeBase } });
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assertFullRound(d, "the previous round at " + d.prevHead.slice(0, 7) + " did not cover the whole pull request");
+});
+
+test("a changed merge base gives a full round", async (t) => {
+	const d = deltaFixture(t, 971, deltaOutput([PRIOR_P1], []));
+	seedRoundState(d, [PRIOR_P1], { delta: { fullCoverage: true, mergeBase: "f".repeat(40) } });
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assertFullRound(d, "the pull request's merge base changed since the previous round at " + d.prevHead.slice(0, 7));
+});
+
+test("a previous head that is not a commit SHA gives a full round", async (t) => {
+	const d = deltaFixture(t, 972, deltaOutput([PRIOR_P1], []));
+	seedRoundState(d, [PRIOR_P1], { prevHead: "main" });
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assertFullRound(d, "the previous head is not a commit SHA");
+});
+
+test("a previous head that cannot be fetched gives a full round with a generic posted reason", async (t) => {
+	const d = deltaFixture(t, 973, deltaOutput([PRIOR_P1], []));
+	seedRoundState(d, [PRIOR_P1], { prevHead: "0123456789abcdef0123456789abcdef01234567" });
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assertFullRound(d, "could not decide whether a delta round is safe");
+	assert.match(d.stderr(), /needlefish: could not decide the round scope: /);
+	assert.doesNotMatch(finalReviewBody(d), /could not decide the round scope|git fetch/);
+});
+
+test("a previous head that is not an ancestor of this head gives a full round", async (t) => {
+	const d = deltaFixture(t, 974, deltaOutput([PRIOR_P1], []));
+	gitText(["checkout", "-q", "-b", "rewritten", "main"], d.fixture.repo);
+	writeFileSync(path.join(d.fixture.repo, "README.md"), FORTY_LINES);
+	commitAll(d.fixture.repo, "force-pushed away");
+	const rewritten = headSha(d.fixture.repo);
+	gitText(["checkout", "-q", "feature"], d.fixture.repo);
+	seedRoundState(d, [PRIOR_P1], { prevHead: rewritten });
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assertFullRound(d, "the previous head " + rewritten.slice(0, 7) + " is not an ancestor of this head (rebase or force-push)");
+});
+
+test("changes since the previous head over half of the pull request's changed lines give a full round", async (t) => {
+	const d = deltaFixture(t, 975, deltaOutput([PRIOR_P1], []), { priorFeatureContent: "short\n" });
+	seedRoundState(d, [PRIOR_P1]);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	assertFullRound(d, "the changes since " + d.prevHead.slice(0, 7) + " are 41 of the pull request's 41 changed lines, over the 50% limit");
+});
+
+test("decideRoundScope gives a full round for the same head, an empty delta, and a merge commit in the delta", (t) => {
+	const tmp = mkdtempSync(path.join(os.tmpdir(), "needlefish-github-posting-test-"));
+	t.after(() => rmSync(tmp, { recursive: true, force: true }));
+	const stderr = captureStderr(t);
+	const repo = initRepo(tmp);
+	gitText(["branch", "-M", "main"], repo);
+	const base = headSha(repo);
+	gitText(["checkout", "-q", "-b", "feature"], repo);
+	writeFileSync(path.join(repo, "README.md"), FORTY_LINES);
+	commitAll(repo, "previous round head");
+	const prev = headSha(repo);
+	const state = parseState(renderState(prev, [PRIOR_P1], FIXTURE_RECEIPT, { fullCoverage: true, mergeBase: base }));
+	assert.ok(state);
+	const scope = (head: string) => decideRoundScope(repo, state, base, head, gitText(["diff", base + ".." + head], repo));
+	const identity = ["-c", "user.name=Needlefish Test", "-c", "user.email=needlefish-test@example.invalid"];
+
+	assert.deepEqual(scope(prev), { kind: "full", reason: "this head was already reviewed" });
+
+	gitText([...identity, "commit", "-q", "--allow-empty", "-m", "empty"], repo);
+	assert.deepEqual(scope(headSha(repo)), { kind: "full", reason: "could not decide whether a delta round is safe" });
+	assert.match(stderr(), /needlefish: could not decide the round scope: No diff between/);
+
+	gitText(["checkout", "-q", "-b", "side", prev], repo);
+	writeFileSync(path.join(repo, "SIDE.md"), "side\n");
+	commitAll(repo, "side change");
+	gitText(["checkout", "-q", "feature"], repo);
+	gitText([...identity, "merge", "-q", "--no-ff", "-m", "merge side", "side"], repo);
+	assert.deepEqual(scope(headSha(repo)), { kind: "full", reason: "the changes since " + prev.slice(0, 7) + " include a merge commit" });
+
+	gitText(["checkout", "-q", "-b", "linear", prev], repo);
+	writeFileSync(path.join(repo, "README.md"), DELTA_HEAD_README);
+	commitAll(repo, "linear change");
+	assert.equal(scope(headSha(repo)).kind, "delta", "positive control: a small linear change is eligible");
+});
+
+// --- State compatibility ---
+
+test("a delta state round-trips and keeps the pre-delta keys; without delta fields the state stays plain", () => {
+	const head = "a".repeat(40);
+	const mergeBase = "b".repeat(40);
+	const long = mkFinding({ severity: "P2", lineStart: 3, lineEnd: 4, whyItBreaks: "w".repeat(400) });
+	const state = parseState(renderState(head, [long], FIXTURE_RECEIPT, { fullCoverage: true, mergeBase }));
+	assert.deepEqual(state, {
+		v: 2,
+		headSha: head,
+		findings: [{ file: "README.md", lineStart: 3, category: "bug", title: "bug", severity: "P2", lineEnd: 4, why: "w".repeat(280) }],
+		delivery: FIXTURE_RECEIPT,
+		fullCoverage: true,
+		mergeBase,
+	});
+	assert.deepEqual(matchFindings(state.findings, [long]).open, [long], "the pre-delta keys still match across rounds");
+	assert.deepEqual(parseState(renderState(head, [long], FIXTURE_RECEIPT)), {
+		v: 2,
+		headSha: head,
+		findings: [{ file: "README.md", lineStart: 3, category: "bug", title: "bug" }],
+		delivery: FIXTURE_RECEIPT,
+	});
+});
+
+test("an oversized delta state is cut to the pre-delta shape, so the next round is full", () => {
+	const findings = Array.from({ length: 400 }, (_, i) =>
+		mkFinding({ title: "finding " + i + " " + "t".repeat(50), lineStart: i + 1, lineEnd: i + 1, whyItBreaks: "w".repeat(280) }));
+	const delta = { fullCoverage: true, mergeBase: "b".repeat(40) };
+	const capped = capOutboundBody("# Needlefish review\n\n" + renderState("a".repeat(40), findings, FIXTURE_RECEIPT, delta) + "\n");
+	assert.ok(capped.length <= 65536);
+	const state = parseState(capped);
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, undefined);
+	assert.equal(state.mergeBase, undefined);
+	assert.ok(state.findings.length > 0);
+
+});
+
+test("a body over GitHub's limit keeps the visible text delta rounds off would post and drops the delta fields instead", () => {
+	const findings = Array.from({ length: 20 }, (_, i) =>
+		mkFinding({ title: "finding " + i, lineStart: i + 1, lineEnd: i + 1, whyItBreaks: "w".repeat(280) }));
+	const head = "a".repeat(40);
+	const post = (body: string, delta?: { readonly fullCoverage: boolean; readonly mergeBase: string }): string =>
+		capOutboundBody(body + "\n" + renderState(head, findings, FIXTURE_RECEIPT, delta) + "\n");
+	const delta = { fullCoverage: true, mergeBase: "b".repeat(40) };
+
+	// Fits with the pre-delta marker, not with the delta marker.
+	const fits = "x".repeat(61000);
+	assert.ok((fits + "\n" + renderState(head, findings, FIXTURE_RECEIPT, delta) + "\n").length > 65536, "positive control: the delta marker overflows");
+	assert.equal(post(fits, delta), post(fits));
+	// Over the limit either way.
+	const over = "y".repeat(70000);
+	assert.equal(post(over, delta), post(over));
+	const state = parseState(post(over, delta));
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, undefined, "the next round is then full");
+
+	// normalizeFinding admits a fractional line; parseState then reads the marker without its delta fields.
+	const odd = [mkFinding({ lineStart: 5.5, lineEnd: 6, whyItBreaks: "w".repeat(280) }), ...findings.slice(1)];
+	const oddPost = (oddDelta?: typeof delta): string =>
+		capOutboundBody(fits + "\n" + renderState(head, odd, FIXTURE_RECEIPT, oddDelta) + "\n");
+	assert.equal(oddPost(delta), oddPost(), "delta fields that do not read back are dropped too");
+
+	const short = post("z".repeat(1000), delta);
+	const kept = parseState(short);
+	assert.ok(kept?.v === 2);
+	assert.equal(kept.fullCoverage, true, "a body under the limit keeps its delta fields");
+});
+
+test("a finding that quotes the state marker prefix does not cost the delta state its receipt", () => {
+	const head = "a".repeat(40);
+	const quoting = mkFinding({ whyItBreaks: "The body ends with <!-- needlefish-state: and parseState reads from the last one." });
+	const state = parseState("# Needlefish review\n\n" + renderState(head, [quoting], FIXTURE_RECEIPT, { fullCoverage: true, mergeBase: "b".repeat(40) }) + "\n");
+	assert.ok(state?.v === 2);
+	assert.equal(state.fullCoverage, true);
+	assert.equal(state.findings[0].why, quoting.whyItBreaks);
+
+	const typed = mkFinding({ title: "Promise<void> resolves early" });
+	assert.ok(renderState(head, [typed], FIXTURE_RECEIPT).includes('"promise<void\\u003e resolves early"'), "a marker without delta fields keeps its bytes");
+});
+
+test("explain gets only the pre-delta fields of a delivered delta state", (t) => {
+	const fixture = setupFixture(t, { prNumber: 976, rawReview: defaultRawReview() });
+	seedReviews(fixture.reviewsState, [
+		{
+			id: 1,
+			body: "# Needlefish review\n\n" + renderState(fixture.headSha, [PRIOR_P1], FIXTURE_RECEIPT, { fullCoverage: true, mergeBase: fixture.baseTipSha }) + "\n",
+			user: { login: "github-actions[bot]", type: "Bot" },
+		},
+	]);
+	seedCompletedVerdictCheck(fixture);
+
+	assert.deepEqual(findDeliveredReview("frankekn/needlefish", 976, null), {
+		v: 2,
+		headSha: fixture.headSha,
+		findings: [{ file: "README.md", lineStart: 5, category: "bug", title: "line five breaks the parser" }],
+		delivery: FIXTURE_RECEIPT,
+	});
 });

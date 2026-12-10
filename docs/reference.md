@@ -204,6 +204,61 @@ mid-review, or an already-reviewed head — still print a machine-readable
 `needlefish-skip {"reason":"closed_pr"|"untrusted_author"|"stale_head"|"same_head","prNumber":<n>,"headSha":"<sha>"}`
 line to stdout for automation, alongside the existing prose notice.
 
+### Delta-scoped later rounds
+
+Off by default. `NEEDLEFISH_DELTA_ROUNDS=1` turns it on for `needlefish --github`.
+The self-hosted workflow sets it when the repository variable
+`NEEDLEFISH_DELTA_ROUNDS` is exactly `1`; the composite action sets it from
+`delta_rounds: true`.
+
+When it is on, a later round can be a delta round. The model reviews the changes
+since the previous round's head (`previousHead..head`) and is told that code
+outside them, including code the PR added earlier, can still break. A separate
+pass re-checks every prior finding at this head, from the trusted state marker,
+never from posts. Each prior gets `still_present` (it stays open, with no new
+inline comment), `fixed`, or `not_reproduced`. A P0-P2 prior that is not settled
+(the re-check fails, times out, returns no or a malformed disposition, or the
+critic drops its re-emitted finding) adds a blocking residual risk that names it,
+so the round cannot pass. Verdict rules do not change.
+
+A prior stays open only as its own re-emitted finding. Another finding at the
+same place is reported as a new finding and never stands in for it. A P0-P2
+prior stops blocking only as `fixed` or `not_reproduced`: the re-check cannot
+lower its severity, and when the critic lowers its re-emitted finding to P3 the
+prior is not settled either. A blocking residual risk from the re-check
+survives the critic.
+
+The round is a full re-review, the same as with the flag off, when:
+
+- the run is `--recheck` or the PR's first review;
+- the previous state has no delta fields (written before this feature or with
+  the flag off), or one of them is malformed;
+- the previous round was incomplete (it had a blocking residual risk or an
+  inconclusive re-check) or took the docs-only fast path, which runs no model;
+- a later round on the previous head, or a `--recheck` of this head, delivered
+  no verdict;
+- a newer Needlefish review holds a state marker this version cannot read;
+- the merge base changed;
+- the previous head is not a full SHA, cannot be fetched, or is not an ancestor
+  of this head;
+- the changes since the previous head include a merge commit;
+- those changes are more than 50% of the PR's changed lines (provisional);
+- deciding fails for any other reason.
+
+stderr prints `needlefish: delta round: <reason>` or
+`needlefish: full round: <reason>`. The review body and check summary add
+`Delta round: covered the changes since <sha7>; re-checked <n> of <m> prior
+findings at this head. The rest of the pull request was last fully reviewed at
+an earlier head.` or `Full re-review: <reason>.` The round comment counts
+`✅ fixed (re-checked at this head)`, `➖ not reproduced (re-checked at this
+head)`, and `❔ re-check inconclusive`. With the flag on, every round records
+the delta fields in its state marker, a first review and `--recheck` included,
+so round 2 can be a delta round. A body over GitHub's size limit drops the
+delta fields before it cuts visible text, so the next round is full. A delta
+round with prior findings costs one
+more model call (the re-check). It skips the model only when it has no prior
+finding to re-check and the whole PR, like the changes, is docs-only.
+
 ### Hosted (any repo)
 
 The setup preview in this reference uses this repo's composite action on GitHub-hosted
@@ -231,7 +286,8 @@ providers' keys need `NEEDLEFISH_RUNNER_ENV_PASSTHROUGH=VAR` (see
 (default `codex`), `model`, `timeout_ms`, `codex_reasoning_effort`,
 `runner_version`, `repo_path` (defaults to the workspace checkout),
 `github_token` (defaults to the workflow token), `allow_untrusted_author`
-(default `false`).
+(default `false`), `delta_rounds` (default `false`; see
+[delta-scoped later rounds](#delta-scoped-later-rounds)).
 
 **Runner versions:** when `runner_version` is omitted, the action installs
 the latest release of the selected runner's CLI (`@openai/codex`,
@@ -306,6 +362,8 @@ Without a pin, new checks and recovery accept only GitHub Actions checks.
 Set the repository variable `NEEDLEFISH_RUNS_ON` to an operator-owned runner
 label when direct PR triggers should use a dedicated fleet; otherwise the
 workflow keeps the `self-hosted` default. Explicit `runs_on` inputs still win.
+Set the repository variable `NEEDLEFISH_DELTA_ROUNDS` to `1` to turn on
+[delta-scoped later rounds](#delta-scoped-later-rounds).
 
 Provision the tested self-managed bundle as the runner service account under
 `~/.local/share/needlefish-self/releases/<self_version>`. Keep `release.json`,

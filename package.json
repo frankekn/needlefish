@@ -21,6 +21,7 @@
     "prompts/explain.md",
     "prompts/map.md",
     "prompts/review.md",
+    "prompts/verify.md",
     "schemas/review-result.v1.schema.json",
     "README.md",
     "CHANGELOG.md"
