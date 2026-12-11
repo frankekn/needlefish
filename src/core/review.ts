@@ -921,6 +921,8 @@ function settleRound(
 		{ ...final, residual_risks: restoreRequiredResiduals(final.residual_risks, required) },
 		run.round.priors,
 		outcome,
+		// A delta round's bundle is the delta's, so these are the paths changed since the previous head.
+		new Set(run.bundle.changedFiles.map((file) => file.path)),
 	);
 }
 

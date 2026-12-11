@@ -35,8 +35,15 @@ export interface DeltaDiff {
 // raised severity (floor). Only the re-check vouches for that finding, and a
 // re-check can answer a prior with another defect, so such a round does not
 // vouch for the whole pull request.
+// unanchored: the finding is not at the prior's place (the prior's file, on
+// lines that overlap the prior's), or the changes since the previous head
+// touched the prior's file, so its lines may have moved. The state records the
+// finding in the prior's place, and the next delta round re-checks only that
+// finding. If the finding is another defect, fixing it lets that round pass
+// while the prior's defect stays in code no round reviews again. So such a
+// round does not vouch for the whole pull request either.
 export type PriorOutcome =
-	| { readonly status: "still_open"; readonly finding: Finding; readonly overruled?: true }
+	| { readonly status: "still_open"; readonly finding: Finding; readonly overruled?: true; readonly unanchored?: true }
 	| { readonly status: "fixed" | "not_reproduced" | "inconclusive" };
 
 type Disposition =
@@ -214,16 +221,19 @@ function restoredFrom(kept: Finding, candidate: Finding): boolean {
 // A prior is linked to its own re-emitted finding. The delta review can report
 // the same defect in its own words, and the critic deletes one of the two as a
 // duplicate. So a P0-P2 prior whose re-emitted finding the critic dropped is
-// credited with a kept finding at the same file, category, and start line, and
-// the round reports the re-emitted finding in that finding's place. Own links
-// are decided first, so a credit never takes another prior's own finding. A
-// P0-P2 prior leaves the blocking set only as fixed or not_reproduced, so a
-// finding that settles it at P3 is reported at the prior's severity. Every
-// unsettled P0-P2 prior becomes a blocking residual risk.
+// credited with a kept finding in the same file and category that starts on
+// the same line or, failing that, overlaps its lines, and the round reports the
+// re-emitted finding in that finding's place. Own links are decided first, so
+// a credit never takes another prior's own finding. A P0-P2 prior leaves the
+// blocking set only as fixed or not_reproduced, so a finding that settles it at
+// P3 is reported at the prior's severity. Every unsettled P0-P2 prior becomes
+// a blocking residual risk. deltaFiles: the paths changed since the previous
+// head, which decide whether a still-open prior is anchored.
 export function settlePriors(
 	final: RawReview,
 	priors: readonly PriorFinding[],
 	verification: VerificationOutcome | null,
+	deltaFiles: ReadonlySet<string>,
 ): SettledPriors {
 	const dispositions: ReadonlyMap<number, Disposition> = verification?.ok
 		? verification.value.dispositions
@@ -253,33 +263,63 @@ export function settlePriors(
 		const hit = final.findings.find((f) => !taken.has(f) && restoredFrom(f, own));
 		if (hit) settle(index, own, hit, hit);
 	}
-	// File, category, and start line cannot tell the delta review's words for the
-	// prior's defect from a second defect that starts on the same line. When the
-	// critic keeps only the second defect, the round reports the prior in its
-	// place and loses the second report. That recall loss is accepted: linking
-	// the prior to the kept finding's own text would let a confirmed prior leave
-	// the state whenever that text is a second defect. The outcome is marked
-	// overruled, so the adapter makes the next round a full review, which bounds
-	// the loss to one round. No credit where the choice is not forced: two priors at one
-	// place (a kept finding there could be either's, and the re-check can answer
-	// both with one finding, which a credit for each would report twice), or two
-	// kept findings there (taking one by the critic's order would make the result
-	// depend on that order). A P3 prior gets no credit either: unsettled it
-	// blocks nothing, and a credit would put its text on a finding the critic may
-	// have kept as blocking.
+	// Stand-ins come in two steps over the priors still unsettled: first a kept
+	// finding that starts on the re-emitted finding's line, then one whose lines
+	// overlap the re-emitted finding's, as when the delta review reports the
+	// defect from the next line. Both in the same file and category. Neither
+	// place can tell the delta review's words for the prior's defect from a
+	// second defect there. When the critic keeps only the second defect, the
+	// round reports the prior in its place and loses the second report. That
+	// recall loss is accepted: linking the prior to the kept finding's own text
+	// would let a confirmed prior leave the state whenever that text is a second
+	// defect. The outcome is marked overruled, so the adapter makes the next
+	// round a full review, which bounds the loss to one round. No credit where
+	// the choice is not forced: two priors at one place (a kept finding there
+	// could be either's, and the re-check can answer both with one finding, which
+	// a credit for each would report twice), or two kept findings there (taking
+	// one by the critic's order would make the result depend on that order).
+	// Overlap is not transitive: one kept finding can overlap the re-emitted
+	// findings of two priors that do not overlap each other. So the kept finding
+	// is checked against the other priors' re-emitted findings too, and neither
+	// prior takes it, whatever their order. For a start line that check adds
+	// nothing, so the first step is what it was before the second existed. A P3
+	// prior gets no credit either: unsettled it blocks nothing, and a credit
+	// would put its text on a finding the critic may have kept as blocking.
 	const samePlace = (a: Finding, b: Finding): boolean =>
 		a.file === b.file && a.category === b.category && a.lineStart === b.lineStart;
-	for (const [index, own] of reEmitted) {
-		if (linked.has(index) || !BLOCKING.has(priors[index].severity)) continue;
-		if ([...reEmitted].some(([other, theirs]) => other !== index && samePlace(theirs, own))) continue;
-		const kept = final.findings.filter((f) => !taken.has(f) && samePlace(f, own));
-		if (kept.length !== 1) continue;
-		settle(index, own, kept[0], { ...own, severity: kept[0].severity, confidence: kept[0].confidence });
+	const overlaps = (a: Finding, b: Finding): boolean =>
+		a.file === b.file && a.category === b.category && a.lineStart <= b.lineEnd && b.lineStart <= a.lineEnd;
+	for (const place of [samePlace, overlaps]) {
+		for (const [index, own] of reEmitted) {
+			if (linked.has(index) || !BLOCKING.has(priors[index].severity)) continue;
+			const kept = final.findings.filter((f) => !taken.has(f) && place(f, own));
+			if (kept.length !== 1) continue;
+			if ([...reEmitted].some(([other, theirs]) => other !== index && (place(theirs, own) || place(theirs, kept[0])))) continue;
+			settle(index, own, kept[0], { ...own, severity: kept[0].severity, confidence: kept[0].confidence });
+		}
 	}
+	// Category is not part of the place: what the next round must keep covered
+	// is the prior's code. Known limit: a re-check answer that names another
+	// defect on lines that overlap the prior's, in a file the delta did not
+	// touch, is still carried. A later fix of that defect edits the prior's
+	// lines, so the delta review of that round sees them.
+	const anchored = (prior: PriorFinding, finding: Finding): boolean =>
+		// shortcut: any change to the prior's file unanchors it, also one far from its lines; map the lines through the delta's hunks when full rounds caused by this cost too much
+		!deltaFiles.has(prior.file) &&
+		finding.file === prior.file &&
+		finding.lineStart <= prior.lineEnd &&
+		prior.lineStart <= finding.lineEnd;
 	const residuals = [...final.residual_risks];
 	const outcomes = priors.map((prior, index): PriorOutcome => {
 		const finding = linked.get(index);
-		if (finding) return { status: "still_open", finding, ...(overruled.has(index) ? { overruled: true as const } : {}) };
+		if (finding) {
+			return {
+				status: "still_open",
+				finding,
+				...(overruled.has(index) ? { overruled: true as const } : {}),
+				...(anchored(prior, finding) ? {} : { unanchored: true as const }),
+			};
+		}
 		const disposition = dispositions.get(index);
 		if (disposition?.status === "fixed" || disposition?.status === "not_reproduced") {
 			return { status: disposition.status };

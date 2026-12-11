@@ -5228,13 +5228,17 @@ function deltaFixture(
 	t: TestContext,
 	prNumber: number,
 	runnerOutput: unknown,
-	opts: { readonly flag?: boolean; readonly priorFeatureContent?: string } = {},
+	// readmeUntouched: the changes since the previous head add package.json and
+	// leave README.md, the priors' file, as the previous round reviewed it.
+	opts: { readonly flag?: boolean; readonly priorFeatureContent?: string; readonly readmeUntouched?: boolean } = {},
 ): DeltaFixture {
+	const priorReadme = opts.priorFeatureContent ?? FORTY_LINES;
 	const fixture = setupFixture(t, {
 		prNumber,
 		rawReview: JSON.stringify(runnerOutput),
-		priorFeatureContent: opts.priorFeatureContent ?? FORTY_LINES,
-		readmeContent: DELTA_HEAD_README,
+		priorFeatureContent: priorReadme,
+		readmeContent: opts.readmeUntouched ? priorReadme : DELTA_HEAD_README,
+		dependencyFile: opts.readmeUntouched,
 	});
 	if (opts.flag !== false) process.env.NEEDLEFISH_DELTA_ROUNDS = "1";
 	return {
@@ -5646,7 +5650,7 @@ test("a delta round reviews only the changes since the previous head, re-checks 
 	assert.ok(String(check.output?.summary).includes(deltaLine(d.prevHead, 1, 1)));
 	const state = parseState(body);
 	assert.ok(state?.v === 2);
-	assert.equal(state.fullCoverage, true);
+	assert.equal(state.fullCoverage, false, "the delta edits README.md, the prior's file, so the open prior is unanchored and the next round is full");
 	assert.equal(state.mergeBase, d.mergeBase);
 	assert.deepEqual(state.findings.map((f) => [f.severity, f.title]), [["P1", "header detection misreads line five"]]);
 });
@@ -5710,7 +5714,7 @@ for (const [name, kept] of [
 	["keeps the prior below P2", { ...REFOUND_P1, severity: "P3" as const, confidence: 0.5 }],
 ] as const) {
 	test("a delta round whose critic " + name + " keeps the prior open as P1 and leaves the next round full", async (t) => {
-		const d = deltaFixture(t, 986, deltaOutput([kept], [{ index: 0, disposition: "still_present", evidence: "README.md:5", finding: REFOUND_P1 }]));
+		const d = deltaFixture(t, 986, deltaOutput([kept], [{ index: 0, disposition: "still_present", evidence: "README.md:5", finding: REFOUND_P1 }]), { readmeUntouched: true });
 		seedRoundState(d, [PRIOR_P1]);
 
 		await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
@@ -5728,7 +5732,7 @@ for (const [name, kept] of [
 
 test("a delta round that keeps a P3 prior open as the critic returned it still vouches for the whole pull request", async (t) => {
 	const p3 = { ...REFOUND_P1, severity: "P3" as const, confidence: 0.5 };
-	const d = deltaFixture(t, 987, deltaOutput([p3], [{ index: 0, disposition: "still_present", evidence: "README.md:5", finding: p3 }]));
+	const d = deltaFixture(t, 987, deltaOutput([p3], [{ index: 0, disposition: "still_present", evidence: "README.md:5", finding: p3 }]), { readmeUntouched: true });
 	seedRoundState(d, [{ ...PRIOR_P1, severity: "P3" }]);
 
 	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
@@ -5737,6 +5741,34 @@ test("a delta round that keeps a P3 prior open as the critic returned it still v
 	assert.ok(state?.v === 2);
 	assert.deepEqual(state.findings.map((f) => [f.severity, f.title]), [["P3", "header detection misreads line five"]]);
 	assert.equal(state.fullCoverage, true, "nothing overruled the critic, so the next round can be a delta round");
+});
+
+// The re-check answers the prior with this finding, and the critic keeps it.
+const AT_LINE_40 = mkFinding({ severity: "P1", title: "Line forty breaks the footer", lineStart: 40, lineEnd: 40, whyItBreaks: "Line forty is parsed as a footer." });
+
+test("a delta round that keeps a prior open with a finding away from the prior's lines posts what an anchored round posts and leaves the next round full", async (t) => {
+	const d = deltaFixture(t, 988, deltaOutput([AT_LINE_40], [{ index: 0, disposition: "still_present", evidence: "README.md:40", finding: AT_LINE_40 }]), { readmeUntouched: true });
+	const dir = path.dirname(d.fixture.postLog);
+	const files = (): string[] => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+	const saved = new Map(files().map((name) => [name, readFileSync(path.join(dir, name))]));
+	// Each round starts from the same stub state, seeded with its own prior.
+	const roundAfter = async (prior: Finding): Promise<ReturnType<typeof splitState>> => {
+		for (const name of files()) if (!saved.has(name)) rmSync(path.join(dir, name));
+		for (const [name, data] of saved) writeFileSync(path.join(dir, name), data);
+		seedRoundState(d, [prior]);
+		await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+		return splitState(runSnapshot(d.fixture));
+	};
+
+	const anchored = await roundAfter(AT_LINE_40);
+	const unanchored = await roundAfter(PRIOR_P1);
+
+	assertSameRun({ ...unanchored.run, prompts: "" }, { ...anchored.run, prompts: "" });
+	assert.match(roundCommentBody(readPosts(d.fixture.postLog), d.prNumber), /❌ 1 still open · 🆕 0 new/);
+	assert.deepEqual(unanchored.state.findings.map((f) => [f.severity, f.file, f.lineStart, f.title]), [["P1", "README.md", 40, "line forty breaks the footer"]]);
+	assert.equal(anchored.state.fullCoverage, true, "the open prior is at its own place, so the next round can be a delta round");
+	assert.equal(unanchored.state.fullCoverage, false, "the state records the line-40 finding in the line-5 prior's place, so the next round is full");
+	assert.deepEqual({ ...unanchored.state, fullCoverage: true }, anchored.state, "the recorded state differs in nothing else");
 });
 
 // --- §6.2: every doubt gives a full round, and the reason is posted ---

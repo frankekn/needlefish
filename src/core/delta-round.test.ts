@@ -745,6 +745,196 @@ test("a prior the critic dropped is never credited with another prior's own find
 	]);
 });
 
+// --- the delta review reports a still-present prior from another line ---
+
+// The recorded shape: the re-check re-emits the prior at lines 5-8, and the
+// delta review reports the same defect at lines 6-7 in its own words.
+const SPAN = finding({ lineStart: 5, lineEnd: 8 });
+const SPAN_STILL_PRESENT = verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:5", finding: SPAN }]);
+const INSIDE = { ...REWORDED, lineStart: 6, lineEnd: 7 };
+const SPAN_UNSETTLED =
+	'Prior P1 finding "off-by-one drops the first page" (src/page.ts:5) was not settled by this round: the re-check confirmed it at this head, but the critic did not keep the re-emitted finding. Confirm it by hand before merging.';
+
+test("a prior the critic keeps only as the delta review's finding on overlapping lines stays open as the re-emitted finding at the critic's severity", async (t) => {
+	const s = setup(t, { review: reviewOut([INSIDE]), verify: SPAN_STILL_PRESENT, critic: reviewOut([{ ...INSIDE, severity: "P2", confidence: 0.8 }]) });
+
+	const { result, outcomes } = await s.run([prior(SPAN)]);
+
+	assert.equal(result.verdict, "changes_requested");
+	assert.deepEqual(result.findings.map((f) => [f.title, f.whyItBreaks, f.suggestedFix, f.validation, f.lineStart, f.lineEnd, f.severity, f.confidence]), [
+		[SPAN.title, SPAN.whyItBreaks, SPAN.suggestedFix, SPAN.validation, 5, 8, "P2", 0.8],
+	]);
+	const [outcome] = outcomes;
+	assert.ok(outcome.status === "still_open" && result.findings.includes(outcome.finding), "the open prior is the finding the round reports");
+	assert.ok(outcome.status === "still_open" && outcome.overruled === true, "only the re-check vouches for the reported text, so the next round is full");
+	assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks), []);
+});
+
+for (const [name, reEmitted, status] of [
+	["starts on the line after the re-emitted finding ends does not stand in", finding({ lineStart: 5, lineEnd: 5 }), "inconclusive"],
+	["starts on the re-emitted finding's last line stands in", finding({ lineStart: 5, lineEnd: 6 }), "still_open"],
+] as const) {
+	test("a kept finding that " + name + " for the prior", async (t) => {
+		const s = setup(t, {
+			review: reviewOut([INSIDE]),
+			verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:5", finding: reEmitted }]),
+			critic: reviewOut([INSIDE]),
+		});
+
+		const { result, outcomes } = await s.run([prior(reEmitted)]);
+
+		assert.equal(result.verdict, "changes_requested");
+		assert.deepEqual(outcomes.map((outcome) => outcome.status), [status]);
+		assert.deepEqual(result.findings.map((f) => f.title), [status === "still_open" ? reEmitted.title : INSIDE.title]);
+		assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks).map((risk) => risk.text), status === "still_open" ? [] : [SPAN_UNSETTLED]);
+	});
+}
+
+test("a kept finding on overlapping lines in another category does not stand in for the prior", async (t) => {
+	const other = { ...INSIDE, category: "validation" as const };
+	const s = setup(t, { review: reviewOut([other]), verify: SPAN_STILL_PRESENT, critic: reviewOut([other]) });
+
+	const { result, outcomes } = await s.run([prior(SPAN)]);
+
+	assert.equal(result.verdict, "changes_requested");
+	assert.deepEqual(result.findings.map((f) => [f.title, f.category]), [[INSIDE.title, "validation"]], "the other finding is reported as its own finding");
+	assert.deepEqual(outcomes, [{ status: "inconclusive" }]);
+	assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks).map((risk) => risk.text), [SPAN_UNSETTLED]);
+});
+
+test("a kept finding on the re-emitted finding's start line stands in before one that only overlaps it", async (t) => {
+	const wide = finding({ lineStart: 6, lineEnd: 13 });
+	const overlapping = { ...SECOND_DEFECT, lineStart: 12, lineEnd: 13 };
+	const s = setup(t, {
+		review: reviewOut([INSIDE, overlapping]),
+		verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:6", finding: wide }]),
+		critic: reviewOut([INSIDE, overlapping]),
+	});
+
+	const { result, outcomes } = await s.run([prior(wide)]);
+
+	assert.equal(result.verdict, "changes_requested");
+	assert.deepEqual(result.findings.map((f) => [f.title, f.lineStart, f.lineEnd, f.severity]), [
+		[wide.title, 6, 13, "P1"],
+		[overlapping.title, 12, 13, "P0"],
+	], "the finding on the start line stands in, and the other stays as the critic returned it");
+	const [outcome] = outcomes;
+	assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0] && outcome.overruled === true);
+	assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks), []);
+});
+
+// Another defect on lines that overlap the recorded shape's re-emitted finding.
+const ALSO_INSIDE = { ...SECOND_DEFECT, lineStart: 7, lineEnd: 8 };
+
+for (const [name, kept] of [
+	["the reworded prior first", [INSIDE, ALSO_INSIDE]],
+	["the second defect first", [ALSO_INSIDE, INSIDE]],
+] as const) {
+	test("two kept findings on lines that overlap the re-emitted finding's, " + name + ": neither stands in, whatever the critic's order", async (t) => {
+		const s = setup(t, { review: reviewOut([INSIDE, ALSO_INSIDE]), verify: SPAN_STILL_PRESENT, critic: reviewOut(kept) });
+
+		const { result, outcomes } = await s.run([prior(SPAN)]);
+
+		assert.equal(result.verdict, "changes_requested");
+		assert.deepEqual(result.findings.map((f) => [f.title, f.severity]), kept.map((f) => [f.title, f.severity]), "both kept findings stay as the critic returned them");
+		assert.deepEqual(outcomes, [{ status: "inconclusive" }]);
+		assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks).map((risk) => risk.text), [SPAN_UNSETTLED]);
+	});
+}
+
+// Two priors whose re-emitted findings do not overlap, and a kept finding that overlaps both.
+const LOW = finding({ lineStart: 5, lineEnd: 6 });
+const HIGH = { ...OTHER_PRIOR, lineStart: 8, lineEnd: 9 };
+const BRIDGE = { ...REWORDED, lineStart: 6, lineEnd: 8 };
+
+for (const [name, order] of [["first", [0, 1]], ["second", [1, 0]]] as const) {
+	test("a kept finding that overlaps the re-emitted findings of two priors stands in for neither, the " + name + " prior re-checked first", async (t) => {
+		const answers = [
+			{ index: 0, disposition: "still_present", evidence: "src/page.ts:5", finding: LOW },
+			{ index: 1, disposition: "still_present", evidence: "src/page.ts:8", finding: HIGH },
+		];
+		const s = setup(t, { review: reviewOut([BRIDGE]), verify: verifyOut(order.map((i) => answers[i])), critic: reviewOut([BRIDGE]) });
+
+		const { result, outcomes } = await s.run([prior(LOW), prior(HIGH)]);
+
+		assert.equal(result.verdict, "changes_requested");
+		assert.deepEqual(result.findings.map((f) => [f.title, f.lineStart, f.lineEnd]), [[BRIDGE.title, 6, 8]], "the kept finding is reported in its own words");
+		assert.deepEqual(outcomes, [{ status: "inconclusive" }, { status: "inconclusive" }]);
+		for (const title of ["off-by-one drops the first page", "empty list crashes"]) {
+			assert.ok(result.residualRisks.some((risk) => risk.blocks && risk.text.includes(title)), title + " is named as unsettled");
+		}
+	});
+}
+
+test("a P3 prior gets no stand-in on overlapping lines either: the blocking finding the critic kept stays in its own words", async (t) => {
+	const p3 = { ...SPAN, severity: "P3" as const, confidence: 0.5 };
+	const s = setup(t, {
+		review: reviewOut([INSIDE]),
+		verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:5", finding: p3 }]),
+		critic: reviewOut([INSIDE]),
+	});
+
+	const { result, outcomes } = await s.run([prior(p3)]);
+
+	assert.equal(result.verdict, "changes_requested");
+	assert.deepEqual(result.findings.map((f) => [f.title, f.severity]), [[INSIDE.title, "P1"]]);
+	assert.deepEqual(outcomes, [{ status: "inconclusive" }]);
+	assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks), [], "an unsettled P3 prior blocks nothing");
+});
+
+test("a prior the critic keeps at P3 as the delta review's finding on overlapping lines stays open at the prior's severity", async (t) => {
+	const s = setup(t, { review: reviewOut([INSIDE]), verify: SPAN_STILL_PRESENT, critic: reviewOut([{ ...INSIDE, severity: "P3", confidence: 0.5 }]) });
+
+	const { result, outcomes } = await s.run([prior(SPAN)]);
+
+	assert.equal(result.verdict, "changes_requested");
+	// A P1 finding needs more confidence than 0.5, so it carries the re-emitted finding's 0.9.
+	assert.deepEqual(result.findings.map((f) => [f.title, f.whyItBreaks, f.lineStart, f.lineEnd, f.severity, f.confidence]), [[SPAN.title, SPAN.whyItBreaks, 5, 8, "P1", 0.9]]);
+	const [outcome] = outcomes;
+	assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0] && outcome.overruled === true);
+	assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks), []);
+});
+
+// --- a still-open prior is carried only at its own place ---
+
+// The re-check answers the prior at src/page.ts:10. Each place moves the prior
+// away from that answer, or adds the prior's file to the delta, which by
+// default changes only b.ts.
+const PAGE_IN_DELTA: Partial<DeltaDiff> = {
+	changedFiles: [{ path: "b.ts", surface: "source" }, { path: "src/page.ts", surface: "source" }],
+};
+const P3_AT_10 = finding({ severity: "P3", confidence: 0.5 });
+
+for (const [settledBy, reEmitted, plan, verdict, overruled] of [
+	["its own re-emitted finding", finding(), { review: reviewOut(), critic: reviewOut([finding()]) }, "changes_requested", undefined],
+	["a stand-in", finding(), { review: reviewOut([REWORDED]), critic: reviewOut([REWORDED]) }, "changes_requested", true],
+	["its own re-emitted P3 finding", P3_AT_10, { review: reviewOut(), critic: reviewOut([P3_AT_10]) }, "pass", undefined],
+] as const) {
+	for (const [where, place, delta, unanchored] of [
+		["at the prior's lines in a file the delta did not touch", {}, {}, undefined],
+		["inside the prior's lines, off its start line,", { lineStart: 9, lineEnd: 11 }, {}, undefined],
+		["on the line before the prior's", { lineStart: 11, lineEnd: 12 }, {}, true],
+		["in another file than the prior's", { file: "src/other.ts" }, {}, true],
+		["at the prior's lines in a file the delta changed", {}, PAGE_IN_DELTA, true],
+	] as const) {
+		test("a prior kept open by " + settledBy + " " + where + " is " + (unanchored ? "unanchored" : "anchored") + ", and the round reports what an anchored one does", async (t) => {
+			const s = setup(t, { ...plan, verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: reEmitted }]) }, delta);
+
+			const { result, outcomes } = await s.run([prior({ ...reEmitted, ...place })]);
+
+			assert.equal(result.verdict, verdict);
+			assert.deepEqual(result.findings.map((f) => [f.title, f.whyItBreaks, f.file, f.lineStart, f.lineEnd, f.severity, f.confidence]), [
+				[reEmitted.title, reEmitted.whyItBreaks, "src/page.ts", 10, 10, reEmitted.severity, reEmitted.confidence],
+			]);
+			assert.deepEqual(result.residualRisks, []);
+			const [outcome] = outcomes;
+			assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0]);
+			assert.equal(outcome.overruled, overruled);
+			assert.equal(outcome.unanchored, unanchored);
+		});
+	}
+}
+
 for (const [name, reviewSeverity, kept] of [
 	["an equally severe", "P1", "P1"],
 	["a more severe", "P0", "P0"],

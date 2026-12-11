@@ -225,20 +225,26 @@ rules do not change.
 A prior stays open as its own re-emitted finding. The delta review can report
 the same defect in its own words, and the critic deletes one of the two as a
 duplicate. When the critic keeps no copy of the re-emitted finding of a P0-P2
-prior, a kept finding at the same file, category, and start line stands in for
-it. The round then reports the re-emitted finding in that finding's place, at
-the critic's severity. A finding on another start line, in another category, or
-in another file never stands in. Nothing stands in for a P3 prior. Nothing
-stands in when the critic kept more than one finding at that place, or when the
-re-emitted findings of two still-present priors share it. The rule cannot tell
-a duplicate from a second defect that starts on the same line, so when the
-critic keeps only the second defect, the round reports the prior instead. A
-P0-P2 prior stops blocking only as `fixed` or `not_reproduced`. The re-check
-cannot lower its severity, and a finding that settles it at P3 is reported at
-the prior's severity. A round that keeps a prior open by a stand-in or by that
-severity floor rests on the re-check alone. It does not vouch for the whole
-pull request, so the next round is a full re-review. A blocking residual risk
-from the re-check survives the critic.
+prior, a kept finding in the same file and category stands in for it. That
+finding starts on the re-emitted finding's line or, when no kept finding does,
+overlaps its lines. The round then reports the re-emitted finding in that
+finding's place, at the critic's severity. A finding in another category or
+another file, or on lines that do not overlap, never stands in. Nothing stands
+in for a P3 prior. Nothing stands in when the critic kept more than one finding
+at that place, or when the re-emitted finding of another still-present prior is
+at that place too. For an overlap, that includes one that overlaps the kept
+finding. The rule cannot tell a duplicate from a second defect at the same
+place, so when the critic keeps only the second defect, the round reports the
+prior instead. A P0-P2 prior stops blocking only as `fixed` or
+`not_reproduced`. The re-check cannot lower its severity, and a finding that
+settles it at P3 is reported at the prior's severity. A round that keeps a prior
+open by a stand-in or by that severity floor rests on the re-check alone. A
+round that keeps a prior open with a finding that is not at the prior's place
+(in the prior's file, on lines that overlap the prior's), or after the prior's
+file changed since the previous head, cannot show that the finding is the
+prior's defect, and the next delta round would re-check only that finding.
+These rounds do not vouch for the whole pull request, so the next round is a
+full re-review. A blocking residual risk from the re-check survives the critic.
 
 The round is a full re-review, the same as with the flag off, when:
 
@@ -248,6 +254,9 @@ The round is a full re-review, the same as with the flag off, when:
 - the previous round was incomplete (it had a blocking residual risk, an
   inconclusive re-check, or a prior kept open by a stand-in or the severity
   floor) or took the docs-only fast path, which runs no model;
+- the previous round kept a prior open with a finding that is not at the
+  prior's place, or kept open a prior whose file changed since the head before
+  it;
 - a later round on the previous head, or a `--recheck` of this head, delivered
   no verdict;
 - a newer Needlefish review holds a state marker this version cannot read;
