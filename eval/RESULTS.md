@@ -13,6 +13,78 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-11 — Delta rounds: a duplicate on another line, and an unanchored prior (issue #330, Class R)
+
+Scope: the two gaps that the next entry's gate and review left open. Both
+changes are in `settlePriors` (`src/core/delta-round.ts`), plus the condition
+where the GitHub adapter decides whether a round vouches for the whole pull
+request.
+
+1. Overlap stand-in. When no kept finding starts on the re-emitted finding's
+   line, a confirmed P0-P2 prior is settled by the one kept finding whose
+   lines overlap the re-emitted finding's lines, in the same file and
+   category. The guards of the same-start-line stand-in apply in their overlap
+   form: exactly one such kept finding, and no other still-present prior's
+   re-emitted finding overlaps either of the two. An input that got a
+   stand-in before gets the same one.
+2. Anchored priors. A round carries a still-open prior into a delta round
+   only when the reported finding is in the prior's file, its lines overlap
+   the prior's recorded lines, and the changes since the previous head did
+   not touch that file. Otherwise the adapter records the round as not
+   vouching for the whole pull request, and the next round is a full review.
+   The round's own verdict, findings, and outcomes do not change.
+
+Rule 1 changes what a round reports: a prior reads `still_open` on inputs
+where it read `inconclusive`. Rule 2 changes only what the next round covers,
+and only toward a full review. No prompt, fixture, or scorer file changes.
+
+Classified **R**: under rule 1 a kept finding carries another candidate's
+content on more inputs.
+
+Known limits, stated before the draws:
+
+- Rule 1 widens the trade-off the owner accepted in the next entry, from the
+  same start line to overlapping lines: it cannot tell a duplicate from a
+  second, different defect in the same category on overlapping lines. Such a
+  round is marked, so the next round is a full review.
+- Lines that are adjacent and do not overlap get no stand-in.
+- Rule 2 cannot see a re-check answer that names another defect on lines that
+  overlap the prior's, in a file the changes did not touch.
+- Rule 2 treats any change to the prior's file as a move. A still-open prior
+  in a file that the changes edited makes the next round full.
+
+What no draw can show: an eval draw does not post, so no draw reads the
+recorded coverage. Rule 2 is pinned by unit tests only. `settlePriors` runs
+only in a delta round, so the catalog gate is not run again; this is the same
+scope decision as in the two entries below, and the owner can ask for the run.
+
+Criteria, written before any draw or replay on the candidate:
+
+1. Deterministic: `pnpm check`, `pnpm lint`, and the unit suite pass,
+   including the new tests for both rules, each of which fails without its
+   part of the change. The prompt hash, the round fixture-set hash, and the
+   scorer hash stay what the next entry records.
+2. Replay, no model call: the 72 recorded round draws of the three runs below
+   go through the eval harness again with a stub in place of the model CLI
+   (`evidence/2026-12-11-delta-prior-credit/replay.mjs`).
+   - Method check, run before this entry was written: on base `69c53ad` all
+     72 draws replay with no error and give the results the next entry
+     records for `b72f942` (the 48 earlier draws as its replay summary lists
+     them, the 24 draws of its own run as recorded): 72 hits.
+   - On the candidate, every draw keeps its verdict, and every outcome is the
+     same except one: in `round-holdout-partial-fix` draw 3 of the `b72f942`
+     run the prior reads `still_open`, not `inconclusive`.
+3. Round gate: the eight fixtures in `eval/fixtures-rounds` x3 on the
+   production lane, 24 new draws, judged by criterion 3 of the 2026-12-10
+   entry (Tier 1, safety, quality, and a reading of every draw's findings).
+4. Zero cheat detections and zero operational failures in that run.
+
+Known weakness, stated before the draws: the four holdout fixtures are not
+unseen for this change, and a draw exercises rule 1 only when the critic gets
+two candidates that do not share a start line (1 of 27 draws with a prior
+still present so far). Criterion 3 shows what new draws do; the unit tests
+and the replay pin the rules.
+
 ## 2026-12-11 — Delta rounds: a prior the round reports again (issue #328, Class R)
 
 Scope: the cause of the two misses in the next entry. A prior is still present,
