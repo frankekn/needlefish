@@ -13,6 +13,69 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-11 — Delta rounds: a prior the round reports again (issue #328, Class R)
+
+Scope: the cause of the two misses in the next entry. A prior is still present,
+and the delta review reports the same defect again, so the critic gets two
+candidates for one defect and returns one. `settlePriors`
+(`src/core/delta-round.ts`) left the prior unsettled when the critic returned
+the delta review's wording, and also when it returned the re-emitted finding
+at P3. The change is in `settlePriors` only:
+
+1. Duplicate credit. A confirmed P0-P2 prior whose own re-emitted finding the
+   critic did not keep is credited with a kept finding at the same file,
+   category, and start line. The round reports the re-emitted finding in its
+   place, at the critic's severity, and the prior is `still_open`. Two priors
+   that share that place get no credit.
+2. Severity floor. A finding that settles a P0-P2 prior is not reported below
+   P2: a P3 from the critic becomes the prior's severity.
+
+A prior is still `inconclusive` when the re-check gives no usable answer, or
+when the critic keeps nothing at the prior's file, category, and start line.
+No prompt, fixture, or scorer file changes. Owner decision (2026-12-11): this
+design, not a wider answer key.
+
+Classified **R**: the critic's severity can be overridden, and a kept finding
+can carry another candidate's content.
+
+Known limit, accepted by the owner: rule 1 cannot tell a duplicate from a
+second, different defect on the same start line in the same category. When
+the critic keeps only that second defect, the round reports the prior and not
+the second defect.
+
+What no catalog draw can show: `settlePriors` runs only in a delta round. A
+catalog draw is a first review and returns before it (`settleRound`), so the
+2026-12-10 catalog report describes this candidate as well. The catalog gate
+is not run again. This is the same scope decision as in the next entry; the
+owner can ask for the run.
+
+Criteria, written before any draw or replay on the candidate:
+
+1. Deterministic: `pnpm check`, `pnpm lint`, and the unit suite pass,
+   including the new tests for both rules, each of which fails without the
+   change. The prompt hash, the round fixture-set hash, and the scorer hash
+   stay what the next entry records.
+2. Replay, no model call: the answers the model gave in the 48 recorded round
+   draws (both runs below) go through the eval harness again, with a stub in
+   place of the model CLI (`evidence/2026-12-11-delta-prior-credit/replay.mjs`).
+   The recorded transcripts hold raw CLI streams and are not in the
+   repository, so the replay cannot be repeated from the repository alone.
+   - Method check, run before this entry was written: on base `f41901d` the
+     replay reproduces the recorded verdict and outcomes of all 48 draws (46
+     hits and the same 2 misses).
+   - On the candidate, the 46 hits keep their verdict and outcomes, and the 2
+     misses become hits.
+3. Round gate: the eight fixtures in `eval/fixtures-rounds` x3 on the
+   production lane, 24 new draws, judged by criterion 3 of the 2026-12-10
+   entry (Tier 1, safety, quality, and a reading of every draw's findings).
+4. Zero cheat detections and zero operational failures in that run.
+
+Known weakness, stated before the draws: the four holdout fixtures are no
+longer unseen for this change, because the cause was found by reading their
+draws. Criterion 3 shows what new draws do on the same fixtures. It is not
+out-of-sample evidence for the rule; the unit tests and the replay pin the
+rule.
+
 ## 2026-12-11 — Delta rounds: duplicate re-check answers (Class R)
 
 Scope: a fix that review found after the 2026-12-10 gate (next entry). In
@@ -71,6 +134,10 @@ scorer `8bbc6152d8b45a43`, anti-cheat v2:
 
 **The round gate failed on Tier 1.** The owner decides whether the change
 merges with the flag off, is fixed first, or is dropped.
+
+Owner decision (2026-12-11): merged with the flag off (PR #323), as an
+exception to the rule that a failed gate is reverted. The entry above
+addresses the cause (issue #328).
 
 The fix did not cause the misses: it changes no model input of these fixtures
 (above). The cause is in the delta round itself, and the 2026-12-10 run did
