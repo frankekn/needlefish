@@ -878,11 +878,15 @@ async function withVerification(
 	const outcome = await verification;
 	if (!outcome.ok) return { review: candidate, outcome };
 	const checked = outcome.value.review;
+	// Re-emitted findings are deduplicated first. The critic keeps at most one
+	// finding per candidate, so when the re-check answers two priors with the
+	// same finding, only one prior can be settled by it and the other stays
+	// unsettled; two copies would let that prior drop out of the state.
 	// A delta-review finding that duplicates a re-emitted one (dedup's key)
 	// folds into the re-emitted copy at the more severe of the two, so the
 	// defect is reported once and settlePriors can link it. The delta review's
 	// other findings reach the critic exactly as they would in a full round.
-	const reEmitted = [...checked.findings];
+	const reEmitted = dedup(checked.findings);
 	const others: Finding[] = [];
 	for (const f of candidate.findings) {
 		const i = reEmitted.findIndex((r) => dedupKey(r) === dedupKey(f));

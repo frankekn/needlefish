@@ -435,22 +435,29 @@ test("a critic that keeps only a P3 neighbor but anchors it on the prior's line 
 	assert.deepEqual(outcomes, [{ status: "inconclusive" }]);
 });
 
+const OTHER_PRIOR = finding({ title: "Empty list crashes", lineStart: 30, lineEnd: 30, whyItBreaks: "items[0] is read without a length check." });
+const SAME_FINDING_FOR_BOTH = verifyOut([
+	{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: finding() },
+	{ index: 1, disposition: "still_present", evidence: "src/page.ts:10", finding: finding() },
+]);
+
 test("one kept finding settles one prior: a second prior the re-check answered with the same finding is not settled", async (t) => {
-	const other = finding({ title: "Empty list crashes", lineStart: 30, lineEnd: 30, whyItBreaks: "items[0] is read without a length check." });
-	const s = setup(t, {
-		review: reviewOut(),
-		verify: verifyOut([
-			{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: finding() },
-			{ index: 1, disposition: "still_present", evidence: "src/page.ts:10", finding: finding() },
-		]),
-		critic: reviewOut([finding()]),
-	});
+	const s = setup(t, { review: reviewOut(), verify: SAME_FINDING_FOR_BOTH, critic: reviewOut([finding()]) });
 
-	const { result, outcomes } = await s.run([prior(), prior(other)]);
+	const { result, outcomes } = await s.run([prior(), prior(OTHER_PRIOR)]);
 
+	// One candidate, so the critic cannot keep a copy for each prior.
+	const [criticPrompt] = s.prompts("critic");
+	assert.equal(criticPrompt.split('"title": "' + finding().title + '"').length - 1, 1, "the critic gets the finding once");
 	assert.equal(result.verdict, "changes_requested");
 	assert.deepEqual(outcomes.map((outcome) => outcome.status), ["still_open", "inconclusive"]);
 	assert.ok(result.residualRisks.some((risk) => risk.blocks && risk.text.includes("empty list crashes")), "the second prior is named as unsettled");
+});
+
+test("a critic that returns that finding twice fails the round: a second copy cannot settle the second prior", async (t) => {
+	const s = setup(t, { review: reviewOut(), verify: SAME_FINDING_FOR_BOTH, critic: reviewOut([finding(), finding()]) });
+
+	await assert.rejects(s.run([prior(), prior(OTHER_PRIOR)]), /finding was not in the candidate review/);
 });
 
 for (const [name, reviewSeverity, kept] of [
