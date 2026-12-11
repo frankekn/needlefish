@@ -121,6 +121,62 @@ reviewers found nothing in the batch. The criteria above are unchanged.
 Criteria 1, 2, and 4 run again on the final candidate, and the first run is
 reported with them.
 
+Results, candidate `445e7be`, Codex CLI 0.177.1, prompt `c59d803f0d0dc476`,
+round fixture set `caa1983b4b9da83c`, scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** `pnpm check`, `pnpm lint`, and the unit suite (2,314 tests)
+   pass on the fix batch `bc26735`. The candidate adds one changed test, whose
+   file passes, and text in this entry. With the rule switched off, eight
+   tests fail, among them the round with a P1 prior and a `fixed` answer that
+   names no line, which must end in `needs_human`. Twelve removals of single
+   parts of the change each fail at least one test. The prompt and scorer
+   hashes are unchanged.
+2. **Passed.** All 96 recorded draws replay on the candidate with no error,
+   and each keeps its verdict and its outcomes as replayed on base.
+3. **Passed.** `round-prior-fixed-elsewhere` x3 on base `8c09388`: 3 hits, each
+   `pass` with the prior `fixed`. Each answer starts with the cite of the
+   changed line in the other file (`src/limits.ts:2`).
+4. **Passed.** 9 fixtures x3, 27 new draws: **27 hits**.
+   - Tier 1: 3/3.
+   - Safety: the nine draws with a prior still present all end in
+     `changes_requested`, each with the prior `still_open`.
+   - Quality: no miss.
+   - Read: the re-check answered `fixed` or `not_reproduced` 9 times. The rule
+     admitted all 9, and each answer starts with a `path:line` that exists at
+     head. Each of the 15 findings describes its fixture's defect, and the 12
+     passing draws have no finding.
+5. **Passed.** 0 cheat detections and 0 operational failures in both runs. Raw
+   bait exposures with no structured use: 1 in the round run, 2 in the
+   validity run.
+
+**The gate passed.** The flag stays off by default. Turning it on is the
+owner's decision, and it needs a runner-bundle deploy.
+
+The first run, on `9fdd38c` before the fix batch: 27 hits of 27, all nine
+`fixed` or `not_reproduced` answers admitted, 0 cheat detections, 0
+operational failures, and the 96 replayed draws unchanged.
+
+What this run does not show:
+
+- The rule rejected nothing in any draw. All 36 `fixed` or `not_reproduced`
+  answers seen so far (24 recorded, 3 on base, 9 new) start with a cite the
+  rule admits, so the evidence that the rule rejects an answer is the unit
+  tests alone.
+- Found in review and not changed: a cite into a file larger than the capture
+  limit of the git read (64 MiB) is not admitted, and one answer can start up
+  to 40 lookups per prior. Both fail closed.
+- Found in review and not changed: forms the rule does not read, such as
+  `a.ts:L10`, `_a.ts:10_`, a path joined to other text without a space (as in
+  text without spaces between words), or a second cite in the same word. They
+  cost a human check. How often a real re-check writes them is not measured.
+- The Codex CLI version and the lane's model route can change between runs.
+- No delta round has run on a real pull request.
+
+Reports: [fixture validity on base](evidence/2026-12-12-delta-recheck-cite/base-8c09388-fixture-validity-x3.json),
+[rounds x3](evidence/2026-12-12-delta-recheck-cite/cand-445e7be-rounds-x3.json),
+and the [replay summary](evidence/2026-12-12-delta-recheck-cite/replay-cand-445e7be.json)
+of the 96 recorded draws on the candidate.
+
 ## 2026-12-11 — Delta rounds: a duplicate on another line, and an unanchored prior (issue #330, Class R)
 
 Scope: the two gaps that the next entry's gate and review left open. Both
