@@ -102,6 +102,21 @@ function isRegularBlob(entry: TreeEntry | null): entry is TreeEntry {
   return entry !== null && entry.type === "blob" && (entry.mode === "100644" || entry.mode === "100755");
 }
 
+// Lines of a regular file in <ref>'s tree, read from git objects. null: the
+// path is not a regular file there (missing, a directory, a symbolic link, a
+// submodule) or git failed. A last line without a newline counts.
+export function lineCountAt(cwd: string, ref: string, filePath: string): number | null {
+  try {
+    const entry = treeEntry(cwd, ref, filePath);
+    if (!isRegularBlob(entry)) return null;
+    const text = git(["cat-file", "blob", entry.sha], cwd, { preserveOutput: true });
+    return text === "" ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+  } catch (err) {
+    if (err instanceof Error) return null;
+    throw err;
+  }
+}
+
 // The only policy read path (issue #211): everything comes from git objects
 // at <ref>, so a symlinked, tree-shaped, or otherwise special AGENTS.md can
 // never disclose a runner-readable file or hang on a special file. A

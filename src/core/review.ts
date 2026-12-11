@@ -26,6 +26,7 @@ import {
 	type Severity,
 } from "../shared/schema.js";
 import { normalizeMap, normalizeReview } from "../shared/normalize.js";
+import { lineCountAt } from "../shared/repo.js";
 import { scopeCallouts } from "./callouts.js";
 import { deriveVerdict } from "./verdict.js";
 import { loadPrompt } from "./prompts.js";
@@ -849,7 +850,8 @@ async function verifyPriors(
 				prompt,
 				passKind: "review",
 				passIndex: 1,
-				parse: (raw: unknown) => parseVerification(raw, priors),
+				parse: (raw: unknown) =>
+					parseVerification(raw, priors, (file) => lineCountAt(bundle.repoPath, bundle.headSha, file)),
 			},
 			run,
 		);

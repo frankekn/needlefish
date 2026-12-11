@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { commitAll, gitText, headSha } from "./codex-runner-test-fixtures";
-import { changedFiles, ensurePrCommits, git, makeBundle, NO_AGENTS, prDiffFromShas, readAgentsAt, type PrRefInfo } from "./repo";
+import { changedFiles, ensurePrCommits, git, lineCountAt, makeBundle, NO_AGENTS, prDiffFromShas, readAgentsAt, type PrRefInfo } from "./repo";
 
 test("ensurePrCommits fetches enough history for a shallow PR graph", () => {
   const tmp = mkdtempSync(join(tmpdir(), "needlefish-repo-"));
@@ -221,6 +221,39 @@ test("readAgentsAt reads AGENTS.md only from git objects, resolving one in-tree 
 // destination of a rename. A workflow, policy, or source file moved into a
 // docs path then looked docs-only to classification, so the fast path passed
 // the removal without a model call.
+// A re-check answer names path:line (issue #324). The count comes from git
+// objects at the reviewed head, so a link or a directory is never read as a file.
+test("lineCountAt counts the lines of a regular file at a ref and of nothing else", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "needlefish-repo-lines-"));
+  try {
+    const work = join(tmp, "work");
+    gitText(["init", "-q", work], tmp);
+    mkdirSync(join(work, "src"));
+    writeFileSync(join(work, "src", "three.ts"), "a\nb\nc\n");
+    writeFileSync(join(work, "no-newline.txt"), "a\nb");
+    writeFileSync(join(work, "blank-lines.txt"), "\n\n");
+    writeFileSync(join(work, "empty.txt"), "");
+    symlinkSync("src/three.ts", join(work, "link.ts"));
+    commitAll(work, "files");
+    const first = headSha(work);
+    writeFileSync(join(work, "src", "three.ts"), "a\n");
+    commitAll(work, "shorter");
+    writeFileSync(join(work, "src", "three.ts"), "a\nb\nc\nd\n");
+
+    assert.equal(lineCountAt(work, first, "src/three.ts"), 3);
+    assert.equal(lineCountAt(work, "HEAD", "src/three.ts"), 1, "the ref's content, not the working tree's");
+    assert.equal(lineCountAt(work, "HEAD", "no-newline.txt"), 2);
+    assert.equal(lineCountAt(work, "HEAD", "blank-lines.txt"), 2);
+    assert.equal(lineCountAt(work, "HEAD", "empty.txt"), 0);
+    for (const notAFile of ["missing.ts", "src", "src/", "link.ts", "./src/three.ts", "../outside.ts", "/etc/hostname", "", "a\0b"]) {
+      assert.equal(lineCountAt(work, "HEAD", notAFile), null, JSON.stringify(notAFile));
+    }
+    assert.equal(lineCountAt(work, "no-such-ref", "src/three.ts"), null);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("changedFiles reports both sides of a rename", () => {
   const tmp = mkdtempSync(join(tmpdir(), "needlefish-repo-rename-"));
   try {

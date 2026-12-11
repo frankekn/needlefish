@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { reviewDeltaRound } from "./review";
-import type { DeltaDiff, PriorFinding } from "./delta-round";
+import { parseVerification, type DeltaDiff, type PriorFinding } from "./delta-round";
 import { commitAll, headSha, initRepo } from "../shared/codex-runner-test-fixtures";
 import type { Bundle, Finding, ResidualRisk } from "../shared/schema";
 
@@ -13,6 +13,7 @@ import type { Bundle, Finding, ResidualRisk } from "../shared/schema";
 type Pass = "review" | "verify" | "critic" | "map" | "deep";
 type Plan = Partial<Record<Pass, unknown>>;
 
+const PAGE_LINES = 30;
 const PR_ONLY = "+pr-only-line";
 const DELTA_ONLY = "+delta-only-line";
 
@@ -66,6 +67,9 @@ function setup(t: TestContext, plan: Plan, delta: Partial<DeltaDiff> = {}, prOve
 	const repo = initRepo(tmp);
 	const mergeBase = headSha(repo);
 	writeFileSync(path.join(repo, "a.ts"), "export const a = 1;\n");
+	// The file the priors are in. A re-check answer is admitted only when it cites a line that exists at head.
+	mkdirSync(path.join(repo, "src"));
+	writeFileSync(path.join(repo, "src", "page.ts"), "// page\n".repeat(PAGE_LINES));
 	commitAll(repo, "earlier pull request commit");
 	const prevHead = headSha(repo);
 	writeFileSync(path.join(repo, "b.ts"), "export const b = 2;\n");
@@ -326,6 +330,83 @@ for (const [name, dispositions, reason] of [
 		assert.match(reasons[0], reason);
 	});
 }
+
+// Issue #324: any non-empty evidence used to clear a prior. The answer must
+// cite a line that exists at head, looked up in the repository's git objects.
+const UNCITED = /^the re-check returned (fixed|not_reproduced) with evidence that cites no file:line that exists at this head$/;
+
+for (const [name, disposition, evidence] of [
+	["names no line", "fixed", "fixed"],
+	["names no line", "not_reproduced", "the claim was wrong"],
+	["cites a file that is not at head", "fixed", "missing.ts:99999"],
+	["cites a line past the end of the file", "fixed", `src/page.ts:${PAGE_LINES + 1} now uses (page - 1) * size`],
+] as const) {
+	test(`a re-check that returns ${disposition} with evidence that ${name} keeps the round from passing`, async (t) => {
+		const s = setup(t, { review: reviewOut(), verify: verifyOut([{ index: 0, disposition, evidence }]), critic: reviewOut() });
+
+		const { result, outcomes } = await s.run([prior()]);
+
+		assert.equal(result.verdict, "needs_human");
+		const reasons = unsettledReasons(result.residualRisks);
+		assert.equal(reasons.length, 1);
+		assert.equal(UNCITED.exec(reasons[0])?.[1], disposition);
+		assert.deepEqual(outcomes, [{ status: "inconclusive" }]);
+	});
+}
+
+// The forms a cite is read in, against a fixed set of files.
+const LINES: Readonly<Record<string, number>> = { "src/page.ts": PAGE_LINES, "app/(shop)/[id]/page.tsx": 5, "[id].ts": 1 };
+const clears = (evidence: string): boolean =>
+	parseVerification(
+		verifyOut([{ index: 0, disposition: "fixed", evidence }]),
+		[prior()],
+		(file) => (Object.hasOwn(LINES, file) ? LINES[file] : null),
+	).dispositions.get(0)?.status === "fixed";
+
+test("a cleared prior's evidence is read as path:line, as written or without wrapping marks", () => {
+	for (const evidence of [
+		"src/page.ts:10 now uses (page - 1) * size",
+		`src/page.ts:${PAGE_LINES}`,
+		"The fix is at `src/page.ts:10`.",
+		"`src/page.ts`:10",
+		"(src/page.ts:10)",
+		"**src/page.ts:10**",
+		'"src/page.ts:10",',
+		"[src/page.ts:10](src/page.ts)",
+		"src/page.ts:10:5",
+		"src/page.ts:10-12",
+		"missing.ts:3 moved to src/page.ts:10",
+		"`app/(shop)/[id]/page.tsx:5`",
+		"[id].ts:1",
+	]) {
+		assert.equal(clears(evidence), true, evidence);
+	}
+	for (const evidence of [
+		"src/page.ts",
+		"src/page.ts line 10",
+		"src/page.ts#L10",
+		"src/page.ts: 10",
+		"src/page.ts:0",
+		`src/page.ts:${PAGE_LINES + 1}`,
+		"src/page.ts:99999999999999999999999",
+		"src/page.ts:-3",
+		"SRC/page.ts:10",
+		"./src/page.ts:10",
+		"b/src/page.ts:10",
+		"src:10",
+		":10",
+		"at 12:30 the limit changed",
+	]) {
+		assert.equal(clears(evidence), false, evidence);
+	}
+});
+
+test("only the first 20 path:line runs of an answer are looked up", () => {
+	const noise = (count: number): string => Array.from({ length: count }, (_, i) => `gone${i}.ts:1`).join(" ");
+
+	assert.equal(clears(`${noise(19)} src/page.ts:10`), true);
+	assert.equal(clears(`${noise(20)} src/page.ts:10`), false);
+});
 
 for (const [name, reEmitted] of [
 	["no finding", undefined],
