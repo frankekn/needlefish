@@ -354,6 +354,19 @@ for (const [name, disposition, evidence] of [
 	});
 }
 
+test("a re-check that cites a file added since the previous head clears the prior", async (t) => {
+	const s = setup(t, {
+		review: reviewOut(),
+		verify: verifyOut([{ index: 0, disposition: "fixed", evidence: "b.ts:1 now clamps the offset before src/page.ts reads it" }]),
+		critic: reviewOut(),
+	});
+
+	const { result, outcomes } = await s.run([prior()]);
+
+	assert.equal(result.verdict, "pass");
+	assert.deepEqual(outcomes, [{ status: "fixed" }]);
+});
+
 // The forms a cite is read in, against a fixed set of files.
 const LINES: Readonly<Record<string, number>> = { "src/page.ts": PAGE_LINES, "app/(shop)/[id]/page.tsx": 5, "[id].ts": 1 };
 const clears = (evidence: string): boolean =>
