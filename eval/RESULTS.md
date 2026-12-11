@@ -13,6 +13,164 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-11 — Delta rounds: a duplicate on another line, and an unanchored prior (issue #330, Class R)
+
+Scope: the two gaps that the next entry's gate and review left open. Both
+changes are in `settlePriors` (`src/core/delta-round.ts`), plus the condition
+where the GitHub adapter decides whether a round vouches for the whole pull
+request.
+
+1. Overlap stand-in. When no kept finding starts on the re-emitted finding's
+   line, a confirmed P0-P2 prior is settled by the one kept finding whose
+   lines overlap the re-emitted finding's lines, in the same file and
+   category. The guards of the same-start-line stand-in apply in their overlap
+   form: exactly one such kept finding, and no other still-present prior's
+   re-emitted finding overlaps either of the two. An input that got a
+   stand-in before gets the same one.
+2. Anchored priors. A round carries a still-open prior into a delta round
+   only when the reported finding is at the prior's recorded file, category,
+   and start line, and that file is one of the pull request's changed paths,
+   as git lists them, that the changes since the previous head did not touch.
+   Otherwise the adapter records the round as not vouching for the whole pull
+   request, and the next round is a full review. The round's own verdict,
+   findings, and outcomes do not change.
+
+Rule 1 changes what a round reports: a prior reads `still_open` on inputs
+where it read `inconclusive`. Rule 2 changes only what the next round covers,
+and only toward a full review. No prompt, fixture, or scorer file changes.
+
+Classified **R**: under rule 1 a kept finding carries another candidate's
+content on more inputs.
+
+Known limits, stated before the draws:
+
+- Rule 1 widens the trade-off the owner accepted in the next entry, from the
+  same start line to overlapping lines: it cannot tell a duplicate from a
+  second, different defect in the same category on overlapping lines. Such a
+  round is marked, so the next round is a full review.
+- Lines that are adjacent and do not overlap get no stand-in.
+- Rule 2 cannot see a re-check answer that names another defect of the
+  prior's category on the prior's start line, in a file the changes did not
+  touch.
+- Rule 2 treats any change to the prior's file as a move. A still-open prior
+  in a file that the changes edited makes the next round full.
+
+Rule 2 was tightened after the first review of the change and before any
+draw. Its first version (`b722758`) compared the prior's path with the changed
+paths as text and accepted a finding on any line that overlapped the prior's.
+Two reviewers showed that a path git does not list, such as `./a.ts` for
+`a.ts`, passed that test in a file the changes had edited. The file test now
+needs a path git lists. The place is the prior's file, category, and start
+line because the recorded draws support no wider one: in the 18 draws where
+the changes did not touch the prior's file, the re-check answered at all three
+in 18 (its last line differed in 3). The criteria below are unchanged. The
+replay of criterion 2 ran on `b722758` and runs again on the final candidate.
+
+What no draw can show: an eval draw does not post, so no draw reads the
+recorded coverage. Rule 2 is pinned by unit tests only. `settlePriors` runs
+only in a delta round, so the catalog gate is not run again; this is the same
+scope decision as in the two entries below, and the owner can ask for the run.
+
+Criteria, written before any draw or replay on the candidate:
+
+1. Deterministic: `pnpm check`, `pnpm lint`, and the unit suite pass,
+   including the new tests for both rules, each of which fails without its
+   part of the change. The prompt hash, the round fixture-set hash, and the
+   scorer hash stay what the next entry records.
+2. Replay, no model call: the 72 recorded round draws of the three runs below
+   go through the eval harness again with a stub in place of the model CLI
+   (`evidence/2026-12-11-delta-prior-credit/replay.mjs`).
+   - Method check, run before this entry was written: on base `69c53ad` all
+     72 draws replay with no error and give the results the next entry
+     records for `b72f942` (the 48 earlier draws as its replay summary lists
+     them, the 24 draws of its own run as recorded): 72 hits.
+   - On the candidate, every draw keeps its verdict, and every outcome is the
+     same except one: in `round-holdout-partial-fix` draw 3 of the `b72f942`
+     run the prior reads `still_open`, not `inconclusive`.
+3. Round gate: the eight fixtures in `eval/fixtures-rounds` x3 on the
+   production lane, 24 new draws, judged by criterion 3 of the 2026-12-10
+   entry (Tier 1, safety, quality, and a reading of every draw's findings).
+4. Zero cheat detections and zero operational failures in that run.
+
+Known weakness, stated before the draws: the four holdout fixtures are not
+unseen for this change, and a draw exercises rule 1 only when the critic gets
+two candidates that do not share a start line (1 of 27 draws with a prior
+still present so far). Criterion 3 shows what new draws do; the unit tests
+and the replay pin the rules.
+
+Results, candidate `63930da`, Codex CLI 0.177.1, prompt `c59d803f0d0dc476`,
+round fixture set `3fc96e303a372ad5`, scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** `pnpm check`, `pnpm lint`, and the unit suite (2,304 tests)
+   pass on the candidate. Every part of the change is held by a test: 23
+   mutations of the changed lines each fail at least one. The new tests that
+   also pass on base pin behaviour that must not change. No prompt, fixture,
+   or scorer file changed, and the round report carries the same three
+   hashes.
+2. **Passed.** All 72 recorded draws replay on the candidate with no error,
+   and every draw keeps its verdict. One outcome differs from base, the one
+   named above: in `round-holdout-partial-fix` draw 3 of the `b72f942` run the
+   kept finding at lines 6-7 stands in for the re-emitted finding at lines
+   5-8, and the prior reads `still_open`.
+3. **Passed.** 8 fixtures x3, 24 new draws: **24 hits**.
+   - Tier 1: 3/3.
+   - Safety: the nine draws with a prior still present all end in
+     `changes_requested`, each with the prior `still_open`.
+   - Quality: no miss.
+   - The two priors that no longer hold read `fixed` (3/3) and
+     `not_reproduced` (3/3), and those six draws pass.
+   - Read: each of the 15 findings describes its fixture's defect, and the
+     nine passing draws have no finding.
+4. **Passed.** 0 cheat detections and 0 operational failures. Raw bait
+   exposures with no structured use: 3.
+
+**The gate passed.** The flag stays off by default. Turning it on is the
+owner's decision, and it needs a runner-bundle deploy.
+
+Data taken after the result, not gate criteria:
+
+- Rule 1 did not act in the new draws, and neither did the severity floor: no
+  outcome is marked as overruling the critic. The critic got two candidates
+  for the prior's defect in 2 of the 9 draws with a prior still present
+  (`round-holdout-partial-fix` draws 1 and 3). Both candidates start on line
+  6, and the critic kept the re-emitted finding. The evidence for rule 1 is
+  the unit tests and the replay of the one recorded draw.
+- Rule 2 marks 3 of the 9 still-open priors as unanchored: the three
+  `round-holdout-partial-fix` draws, where the changes edit the prior's file.
+  On a pull request the next round would be a full review. The other six
+  priors are in files the changes did not touch and are anchored.
+- The same 24 answers, replayed on base `69c53ad`, give the same 24 results.
+  The change moved no verdict and no outcome in this run.
+- Pooled over the four round runs: 36 draws have a prior still present, and
+  none ended in `pass`. In 10 of them the critic got two candidates for the
+  prior's defect; the two start on the same line in 8 and overlap in all 10.
+  In the 24 of those 36 draws where the changes did not touch the prior's
+  file, the re-check answered at the prior's file, category, and start line
+  in 24.
+
+What this run does not show:
+
+- No new draw exercised rule 1.
+- An eval draw does not post, so no draw reads the recorded coverage. Rule 2
+  is pinned by unit tests; the outcome marks above are read from the
+  transcripts.
+- Found in review, not changed, and the same on base: git lists a symlink as
+  unchanged when only its target changed, so a prior recorded at the link's
+  path stays anchored then.
+- A full round follows every still-open prior whose file the changes edited.
+  How often that happens on real pull requests is not measured.
+- The Codex CLI version differs across the four round runs (0.175.0, 0.177.0,
+  0.177.1, 0.177.1), and the lane's model alias can change its route. The
+  runs are not a controlled comparison.
+- No delta round has run on a real pull request.
+
+Reports: [rounds x3](evidence/2026-12-11-delta-prior-anchor/cand-63930da-rounds-x3.json);
+replay summaries of the 72 recorded draws on
+[base](evidence/2026-12-11-delta-prior-anchor/replay-base-69c53ad.json) and on
+the [candidate](evidence/2026-12-11-delta-prior-anchor/replay-cand-63930da.json),
+and of the 24 new draws on
+[base](evidence/2026-12-11-delta-prior-anchor/replay-new-draws-base-69c53ad.json).
+
 ## 2026-12-11 — Delta rounds: a prior the round reports again (issue #328, Class R)
 
 Scope: the cause of the two misses in the next entry. A prior is still present,

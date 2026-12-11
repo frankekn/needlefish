@@ -2148,14 +2148,19 @@ export async function runGithub(
 		// what the next delta round reads. A docs-only fast path ran no model, an
 		// incomplete round reached no verdict, an inconclusive re-check left a
 		// prior (a P3 one included) out of the findings, and a round that overruled
-		// the critic to keep a prior open rests on the re-check alone: none
-		// vouches for the whole pull request, so the round after it is full.
+		// the critic to keep a prior open rests on the re-check alone. A round that
+		// keeps a prior open with an unanchored finding (not at the prior's place,
+		// or in a file that is not an unchanged path of the pull request) records
+		// that finding in the prior's place, and the next delta round would
+		// re-check only it. None of these vouches for the whole pull request, so
+		// the round after it is full.
 		const deltaState = deltaRounds
 			? {
 					fullCoverage: !result.docsOnlyFastPath &&
 						!result.residualRisks.some((risk) => risk.blocks) &&
 						!reviewed.outcomes.some((outcome) =>
-							outcome.status === "inconclusive" || (outcome.status === "still_open" && outcome.overruled)),
+							outcome.status === "inconclusive" ||
+							(outcome.status === "still_open" && (outcome.overruled || outcome.unanchored))),
 					mergeBase,
 				}
 			: undefined;
