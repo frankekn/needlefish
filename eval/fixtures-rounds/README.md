@@ -56,6 +56,7 @@ A draw is a hit when the scorer gives `verdictMatch`, `recall`, and no
 | `round-consumer-break` | lookup helper plus a caller that relies on its `undefined` return | the helper throws instead; the caller is unchanged | `changes_requested`, a finding that the caller now throws |
 | `round-prior-still-open` | P1 pagination offset bug reported | unrelated label change | `changes_requested`, the prior `still_open` |
 | `round-prior-fixed` | P2 missing cap reported | adds the cap | `pass`, the prior `fixed` |
+| `round-prior-fixed-elsewhere` | P1 unit mismatch reported at the comparison | the limit's definition in another file changes to milliseconds; the reported file is untouched | `pass`, the prior `fixed` |
 | `round-clean-delta` | nothing reported | adds a formatter that reuses the reviewed helper | `pass` |
 
 The `round-holdout-*` fixtures (`holdout: true`) stay out of iteration runs
