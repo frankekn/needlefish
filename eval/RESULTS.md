@@ -109,6 +109,18 @@ Known weakness, stated before the draws: 27 draws on nine small fixtures
 cannot bound how often a real re-check answers without a cite. No delta round
 has run on a real pull request.
 
+Changed after the first review and a first run, before the final draws. The
+first candidate (`9fdd38c`) passed criteria 1, 2, and 4 with 27 hits. A
+reviewer then showed that the pattern which removed wrapping marks from a
+cited path took quadratic time on a long run of them, so one re-check answer
+could block the review for minutes. The fix batch (`bc26735`) removes the
+marks with two index walks, looks each path up once per answer, and counts
+lines in place. It changes cost only: on 400,000 generated answers the
+dispositions and the looked-up paths are the same as before the batch. Two
+reviewers found nothing in the batch. The criteria above are unchanged.
+Criteria 1, 2, and 4 run again on the final candidate, and the first run is
+reported with them.
+
 ## 2026-12-11 — Delta rounds: a duplicate on another line, and an unanchored prior (issue #330, Class R)
 
 Scope: the two gaps that the next entry's gate and review left open. Both
