@@ -491,12 +491,13 @@ test("a prior the critic keeps only in the delta review's words stays open as th
 	]);
 	const [outcome] = outcomes;
 	assert.ok(outcome.status === "still_open" && result.findings.includes(outcome.finding), "the open prior is the finding the round reports");
+	assert.ok(outcome.status === "still_open" && outcome.standIn === true, "the outcome says a kept finding stood in, so the adapter makes the next round full");
 	assert.equal(unsettledReasons(result.residualRisks).length, 0);
 });
 
-for (const [name, kept] of [
-	["the re-emitted finding's", finding({ severity: "P3", confidence: 0.5 })],
-	["the delta review's", { ...REWORDED, severity: "P3", confidence: 0.5 }],
+for (const [name, kept, standIn] of [
+	["the re-emitted finding's", finding({ severity: "P3", confidence: 0.5 }), undefined],
+	["the delta review's", { ...REWORDED, severity: "P3", confidence: 0.5 }, true],
 ] as const) {
 	test("a P2 prior the critic keeps at P3 in " + name + " words stays open at P2", async (t) => {
 		const p2 = finding({ severity: "P2" });
@@ -513,9 +514,71 @@ for (const [name, kept] of [
 		assert.deepEqual(result.findings.map((f) => [f.title, f.whyItBreaks, f.severity, f.confidence]), [[p2.title, p2.whyItBreaks, "P2", 0.9]]);
 		const [outcome] = outcomes;
 		assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0]);
+		assert.ok(outcome.status === "still_open" && outcome.standIn === standIn, "only a kept finding that is not the prior's own counts as a stand-in");
 		assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks), []);
 	});
 }
+
+test("the floor is the prior's severity, also when the re-check rated the defect higher", async (t) => {
+	const p2 = finding({ severity: "P2" });
+	const raised = finding({ severity: "P0" });
+	const s = setup(t, {
+		review: reviewOut(),
+		verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: raised }]),
+		critic: reviewOut([finding({ severity: "P3", confidence: 0.5 })]),
+	});
+
+	const { result, outcomes } = await s.run([prior(p2)]);
+
+	assert.equal(result.verdict, "changes_requested");
+	assert.deepEqual(result.findings.map((f) => [f.severity, f.confidence]), [["P2", 0.9]]);
+	assert.deepEqual(outcomes.map((outcome) => outcome.status), ["still_open"]);
+});
+
+// Another defect on the prior's start line, which the delta review reports beside its own words for the prior's defect.
+const SECOND_DEFECT = finding({
+	severity: "P0",
+	title: "Page size of zero divides by zero",
+	whyItBreaks: "The page count divides by size without a zero check.",
+	suggestedFix: "Reject a size of zero.",
+});
+
+for (const [name, kept] of [
+	["the second defect first", [SECOND_DEFECT, REWORDED]],
+	["the reworded prior first", [REWORDED, SECOND_DEFECT]],
+] as const) {
+	test("two kept findings at the prior's place, " + name + ": neither stands in, whatever the critic's order", async (t) => {
+		const s = setup(t, { review: reviewOut([REWORDED, SECOND_DEFECT]), verify: STILL_PRESENT, critic: reviewOut(kept) });
+
+		const { result, outcomes } = await s.run([prior()]);
+
+		assert.equal(result.verdict, "changes_requested");
+		assert.deepEqual(result.findings.map((f) => [f.title, f.severity]), kept.map((f) => [f.title, f.severity]), "both kept findings stay as the critic returned them");
+		assert.deepEqual(outcomes, [{ status: "inconclusive" }]);
+		assert.deepEqual(unsettledReasons(result.residualRisks), [
+			"the re-check confirmed it at this head, but the critic did not keep the re-emitted finding",
+		]);
+	});
+}
+
+test("a P1 prior that shares its place with a still-present P3 prior is not credited", async (t) => {
+	const p3 = { ...SAME_PLACE_PRIOR, severity: "P3" as const, confidence: 0.5 };
+	const s = setup(t, {
+		review: reviewOut([REWORDED]),
+		verify: verifyOut([
+			{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: finding() },
+			{ index: 1, disposition: "still_present", evidence: "src/page.ts:10", finding: p3 },
+		]),
+		critic: reviewOut([REWORDED]),
+	});
+
+	const { result, outcomes } = await s.run([prior(), prior(p3)]);
+
+	assert.equal(result.verdict, "changes_requested");
+	assert.deepEqual(result.findings.map((f) => f.title), [REWORDED.title]);
+	assert.deepEqual(outcomes.map((outcome) => outcome.status), ["inconclusive", "inconclusive"]);
+	assert.equal(unsettledReasons(result.residualRisks).length, 1, "only the P1 prior blocks");
+});
 
 for (const [name, overrides] of [
 	["category", { category: "validation" }],
@@ -536,24 +599,25 @@ for (const [name, overrides] of [
 	});
 }
 
-test("a prior the critic keeps beside the delta review's finding at the same place links to its own, and both stay as the critic returned them", async (t) => {
-	const s = setup(t, {
-		review: reviewOut([REWORDED]),
-		verify: STILL_PRESENT,
-		critic: reviewOut([finding(), { ...REWORDED, severity: "P3", confidence: 0.5 }]),
+for (const [name, ownAt] of [["first", 0], ["last", 1]] as const) {
+	test("a prior the critic keeps " + name + ", beside the delta review's finding at the same place, links to its own, and both stay as the critic returned them", async (t) => {
+		const kept = [finding(), { ...REWORDED, severity: "P3" as const, confidence: 0.5 }];
+		if (ownAt === 1) kept.reverse();
+		const s = setup(t, { review: reviewOut([REWORDED]), verify: STILL_PRESENT, critic: reviewOut(kept) });
+
+		const { result, outcomes } = await s.run([prior()]);
+
+		assert.equal(result.verdict, "changes_requested");
+		assert.deepEqual(
+			result.findings.map((f) => [f.title, f.whyItBreaks, f.severity, f.confidence]),
+			kept.map((f) => [f.title, f.whyItBreaks, f.severity, f.confidence]),
+		);
+		const [outcome] = outcomes;
+		assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[ownAt], "the prior links to its own finding");
+		assert.ok(outcome.status === "still_open" && outcome.standIn === undefined);
+		assert.equal(unsettledReasons(result.residualRisks).length, 0);
 	});
-
-	const { result, outcomes } = await s.run([prior()]);
-
-	assert.equal(result.verdict, "changes_requested");
-	assert.deepEqual(result.findings.map((f) => [f.title, f.whyItBreaks, f.severity, f.confidence]), [
-		[finding().title, finding().whyItBreaks, "P1", 0.9],
-		[REWORDED.title, REWORDED.whyItBreaks, "P3", 0.5],
-	]);
-	const [outcome] = outcomes;
-	assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0], "the prior links to its own finding");
-	assert.equal(unsettledReasons(result.residualRisks).length, 0);
-});
+}
 
 test("a second prior answered with the same finding is not credited with a delta review finding at that place, so nothing is reported twice", async (t) => {
 	const s = setup(t, { review: reviewOut([REWORDED]), verify: SAME_FINDING_FOR_BOTH, critic: reviewOut([finding(), REWORDED]) });

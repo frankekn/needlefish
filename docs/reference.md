@@ -228,11 +228,14 @@ duplicate. When the critic keeps no copy of the re-emitted finding of a P0-P2
 prior, a kept finding at the same file, category, and start line stands in for
 it. The round then reports the re-emitted finding in that finding's place, at
 the critic's severity. A finding on another start line, in another category, or
-in another file never stands in. Nothing stands in for a P3 prior, or for
-either of two priors that share that file, category, and start line. The rule
-cannot tell a duplicate from a second defect that starts on the same line, so
-when the critic keeps only the second defect, the round reports the prior
-instead. A P0-P2 prior stops blocking only as `fixed` or `not_reproduced`. The
+in another file never stands in. Nothing stands in for a P3 prior. Nothing
+stands in when the critic kept more than one finding at that place, or when the
+re-emitted findings of two still-present priors share it. The rule cannot tell
+a duplicate from a second defect that starts on the same line, so when the
+critic keeps only the second defect, the round reports the prior instead. A
+round in which a finding stood in for a prior does not vouch for the whole pull
+request, so the next round is a full re-review. A P0-P2 prior stops blocking
+only as `fixed` or `not_reproduced`. The
 re-check cannot lower its severity, and a finding that settles it at P3 is
 reported at the prior's severity. A blocking residual risk from the re-check
 survives the critic.
@@ -242,8 +245,9 @@ The round is a full re-review, the same as with the flag off, when:
 - the run is `--recheck` or the PR's first review;
 - the previous state has no delta fields (written before this feature or with
   the flag off), or one of them is malformed;
-- the previous round was incomplete (it had a blocking residual risk or an
-  inconclusive re-check) or took the docs-only fast path, which runs no model;
+- the previous round was incomplete (it had a blocking residual risk, an
+  inconclusive re-check, or a finding that stood in for a prior) or took the
+  docs-only fast path, which runs no model;
 - a later round on the previous head, or a `--recheck` of this head, delivered
   no verdict;
 - a newer Needlefish review holds a state marker this version cannot read;

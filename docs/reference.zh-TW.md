@@ -160,9 +160,11 @@ pass。Verdict 規則不變。
 finding 重新提出的 finding 時，同一檔案、同一類別、同一起始行上保留下來的
 finding 會頂替它。該輪在那個 finding 的位置回報重新提出的 finding，嚴重度用
 critic 的。其他起始行、其他類別或其他檔案的 finding 不會頂替它。P3 的先前
-finding 不會被頂替；兩個先前的 finding 位於同一檔案、同一類別、同一起始行時，
-兩者也都不會被頂替。這條規則分不出重複回報和從同一行開始的第二個缺陷，所以
-critic 只保留第二個缺陷時，該輪改為回報先前的 finding。P0-P2 的先前 finding
+finding 不會被頂替。critic 在該位置保留超過一個 finding，或兩個仍存在的先前
+finding 重新提出的 finding 位於同一位置時，也不會頂替。這條規則分不出重複回報
+和從同一行開始的第二個缺陷，所以 critic 只保留第二個缺陷時，該輪改為回報先前
+的 finding。有 finding 頂替先前 finding 的那一輪不能代表整個 pull request，
+因此下一輪是完整重審。P0-P2 的先前 finding
 只有在 `fixed` 或 `not_reproduced` 時才不再阻擋。重新檢查不能調降它的嚴重度，
 處理它的 finding 若在 P3，會以先前 finding 的嚴重度回報。重新檢查提出的
 blocking residual risk 不會被 critic 移除。
@@ -172,8 +174,8 @@ blocking residual risk 不會被 critic 移除。
 - 執行的是 `--recheck`，或是 PR 的第一次審查；
 - 上一輪 state 沒有 delta 欄位（在此功能之前或旗標關閉時寫入），或其中一個
   欄位格式錯誤；
-- 上一輪不完整（有 blocking residual risk，或重新檢查沒有結論），或走了
-  不呼叫模型的 docs-only fast path；
+- 上一輪不完整（有 blocking residual risk、重新檢查沒有結論，或有 finding
+  頂替先前的 finding），或走了不呼叫模型的 docs-only fast path；
 - 上一個 head 之後還有一輪，或這個 head 的 `--recheck`，沒有交付 verdict；
 - 較新的 Needlefish review 帶有這個版本讀不懂的 state marker；
 - merge base 改變；

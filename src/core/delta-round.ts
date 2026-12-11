@@ -30,8 +30,11 @@ export interface DeltaDiff {
 	readonly changedFiles: readonly ChangedFile[];
 }
 
+// standIn: the round reports the prior in place of another finding the critic
+// kept, whose own text it does not report. Such a round does not vouch for the
+// whole pull request.
 export type PriorOutcome =
-	| { readonly status: "still_open"; readonly finding: Finding }
+	| { readonly status: "still_open"; readonly finding: Finding; readonly standIn?: true }
 	| { readonly status: "fixed" | "not_reproduced" | "inconclusive" };
 
 type Disposition =
@@ -250,24 +253,30 @@ export function settlePriors(
 	// critic keeps only the second defect, the round reports the prior in its
 	// place and loses the second report. That recall loss is accepted: linking
 	// the prior to the kept finding's own text would let a confirmed prior leave
-	// the state whenever that text is a second defect. Two priors at one place
-	// get no credit: a kept finding there could be either's, and the re-check
-	// can answer both with one finding, which a credit for each would report
-	// twice. A P3 prior gets no credit either: unsettled it blocks nothing, and
-	// a credit would put its text on a finding the critic may have kept as
-	// blocking.
+	// the state whenever that text is a second defect. The outcome is marked, so
+	// the adapter makes the next round a full review, which bounds the loss to
+	// one round. No credit where the choice is not forced: two priors at one
+	// place (a kept finding there could be either's, and the re-check can answer
+	// both with one finding, which a credit for each would report twice), or two
+	// kept findings there (taking one by the critic's order would make the result
+	// depend on that order). A P3 prior gets no credit either: unsettled it
+	// blocks nothing, and a credit would put its text on a finding the critic may
+	// have kept as blocking.
 	const samePlace = (a: Finding, b: Finding): boolean =>
 		a.file === b.file && a.category === b.category && a.lineStart === b.lineStart;
+	const stoodIn = new Set<number>();
 	for (const [index, own] of reEmitted) {
 		if (linked.has(index) || !BLOCKING.has(priors[index].severity)) continue;
 		if ([...reEmitted].some(([other, theirs]) => other !== index && samePlace(theirs, own))) continue;
-		const standIn = final.findings.find((f) => !taken.has(f) && samePlace(f, own));
-		if (standIn) settle(index, own, standIn, { ...own, severity: standIn.severity, confidence: standIn.confidence });
+		const kept = final.findings.filter((f) => !taken.has(f) && samePlace(f, own));
+		if (kept.length !== 1) continue;
+		settle(index, own, kept[0], { ...own, severity: kept[0].severity, confidence: kept[0].confidence });
+		stoodIn.add(index);
 	}
 	const residuals = [...final.residual_risks];
 	const outcomes = priors.map((prior, index): PriorOutcome => {
 		const finding = linked.get(index);
-		if (finding) return { status: "still_open", finding };
+		if (finding) return { status: "still_open", finding, ...(stoodIn.has(index) ? { standIn: true as const } : {}) };
 		const disposition = dispositions.get(index);
 		if (disposition?.status === "fixed" || disposition?.status === "not_reproduced") {
 			return { status: disposition.status };
