@@ -216,7 +216,9 @@ since the previous round's head (`previousHead..head`) and is told that code
 outside them, including code the PR added earlier, can still break. A separate
 pass re-checks every prior finding at this head, from the trusted state marker,
 never from posts. Each prior gets `still_present` (it stays open, with no new
-inline comment), `fixed`, or `not_reproduced`. A P0-P2 prior that is not settled
+inline comment), `fixed`, or `not_reproduced`. A `fixed` or `not_reproduced`
+answer needs evidence that cites a `path:line` of a file at this head; without
+one it is a malformed disposition. A P0-P2 prior that is not settled
 (the re-check fails, times out, returns no or a malformed disposition, or the
 critic keeps neither its re-emitted finding nor a finding that stands in for it)
 adds a blocking residual risk that names it, so the round cannot pass. Verdict

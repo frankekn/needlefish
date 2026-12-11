@@ -147,7 +147,48 @@ function reEmittedFinding(raw: unknown, prior: PriorFinding): Finding {
 		: finding;
 }
 
-function parseDisposition(item: Record<string, unknown>, prior: PriorFinding): Disposition {
+// shortcut: only the first MAX_CITES path:line runs of an answer are looked up, so a long answer cannot start a git process per word; raise it if a real answer cites its code later than that.
+const MAX_CITES = 20;
+const CITE_OPENING = "`'\"([<*";
+const CITE_CLOSING = "`'\")]>*";
+
+// The run without wrapping quotes, brackets, or emphasis marks. Two index
+// walks, not a regular expression: the answer is model output, and a pattern
+// that is not anchored at the start rescans a long run of these characters
+// from every position.
+function unwrapped(run: string): string {
+	let start = 0;
+	let end = run.length;
+	while (start < end && CITE_OPENING.includes(run[start])) start++;
+	while (end > start && CITE_CLOSING.includes(run[end - 1])) end--;
+	return run.slice(start, end);
+}
+
+// True when the evidence names a line that exists at head: a run of non-space
+// characters, a colon, and a line number, where the run is the path of a
+// regular file, byte for byte, as written or without wrapping quotes,
+// brackets, or emphasis marks. It does not show that the line supports the
+// answer; it only refuses an answer that points at no code (issue #324).
+function citesCode(evidence: string, lineCount: (file: string) => number | null): boolean {
+	let looked = 0;
+	for (const word of evidence.split(/\s+/)) {
+		const cite = /^(.+?):(\d+)/.exec(word);
+		if (!cite) continue;
+		if (++looked > MAX_CITES) return false;
+		const line = Number(cite[2]);
+		for (const file of new Set([cite[1], unwrapped(cite[1])])) {
+			const count = file ? lineCount(file) : null;
+			if (count !== null && line >= 1 && line <= count) return true;
+		}
+	}
+	return false;
+}
+
+function parseDisposition(
+	item: Record<string, unknown>,
+	prior: PriorFinding,
+	lineCount: (file: string) => number | null,
+): Disposition {
 	const status = item.disposition;
 	if (status === "still_present") {
 		try {
@@ -166,12 +207,23 @@ function parseDisposition(item: Record<string, unknown>, prior: PriorFinding): D
 	if (typeof item.evidence !== "string" || !item.evidence.trim()) {
 		return { status: "invalid", reason: `the re-check returned ${status} without evidence` };
 	}
+	if (!citesCode(item.evidence, lineCount)) {
+		return {
+			status: "invalid",
+			reason: `the re-check returned ${status} with evidence that cites no file:line that exists at this head`,
+		};
+	}
 	return { status };
 }
 
 // Envelope errors throw so runJsonPrompt re-asks. A bad entry only loses its
-// own prior, which settlePriors then fails closed.
-export function parseVerification(raw: unknown, priors: readonly PriorFinding[]): Verification {
+// own prior, which settlePriors then fails closed. lineCount: the lines of a
+// regular file at the head under review, null for any other path.
+export function parseVerification(
+	raw: unknown,
+	priors: readonly PriorFinding[],
+	lineCount: (file: string) => number | null,
+): Verification {
 	if (!isRecord(raw)) throw new Error("malformed verification output: not an object");
 	if (!Array.isArray(raw.dispositions)) {
 		throw new Error("malformed verification output: dispositions missing or not an array");
@@ -187,6 +239,17 @@ export function parseVerification(raw: unknown, priors: readonly PriorFinding[])
 				isRecord(risk) && typeof risk.blocks !== "boolean" ? { ...risk, blocks: true } : risk)
 			: raw.residual_risks,
 	});
+	// One lookup per path for the whole answer: priors can name the same file,
+	// and every lookup starts git and can read a large file.
+	const counts = new Map<string, number | null>();
+	const countOnce = (file: string): number | null => {
+		let count = counts.get(file);
+		if (count === undefined) {
+			count = lineCount(file);
+			counts.set(file, count);
+		}
+		return count;
+	};
 	const dispositions = new Map<number, Disposition>();
 	for (const item of raw.dispositions) {
 		if (!isRecord(item)) continue;
@@ -196,7 +259,7 @@ export function parseVerification(raw: unknown, priors: readonly PriorFinding[])
 			index,
 			dispositions.has(index)
 				? { status: "invalid", reason: "the re-check returned more than one disposition" }
-				: parseDisposition(item, priors[index]),
+				: parseDisposition(item, priors[index], countOnce),
 		);
 	}
 	const findings = [...dispositions.values()].flatMap((d) =>

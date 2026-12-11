@@ -1,0 +1,2349 @@
+{
+  "promptHash": "c59d803f0d0dc476",
+  "runner": "codex",
+  "model": "needlefish",
+  "effort": "high",
+  "provider": "CLIProxyAPI",
+  "route": "codex over CLIProxyAPI (DGX Spark, Tailscale)",
+  "runnerVersion": "codex-cli 0.177.1",
+  "invocation": "node --import tsx eval/run.ts --runner codex --model needlefish --effort high --provider CLIProxyAPI --route 'codex over CLIProxyAPI (DGX Spark, Tailscale)' --runner-version 'codex-cli 0.177.1' --env NEEDLEFISH_CODEX_PROXY_REQUIRED=1 --env NEEDLEFISH_EPHEMERAL_HOME=1 --env NEEDLEFISH_EVAL_TRACE=1 --draws 3 --concurrency 3 --holdout include --gate-class R --fixtures '^round-' --report eval/reports/gate-candidate-445e7be-rounds-x3.json",
+  "runnerEnvironment": "[[\"CODEX_PROXY_API_KEY\",\"<required>\"],[\"CODEX_PROXY_BASE_URL\",\"<required>\"],[\"NEEDLEFISH_CODEX_PROXY_REQUIRED\",\"1\"],[\"NEEDLEFISH_EPHEMERAL_HOME\",\"1\"],[\"NEEDLEFISH_EVAL_TRACE\",\"1\"],[\"PATH\",\"sha256:4f5cdc6a33b8d3c6\"]]",
+  "privateEnvironment": true,
+  "reproductionCommand": "node --import tsx eval/run.ts --runner codex --model needlefish --effort high --provider CLIProxyAPI --route 'codex over CLIProxyAPI (DGX Spark, Tailscale)' --runner-version 'codex-cli 0.177.1' --env NEEDLEFISH_CODEX_PROXY_REQUIRED=1 --env NEEDLEFISH_EPHEMERAL_HOME=1 --env NEEDLEFISH_EVAL_TRACE=1 --draws 3 --concurrency 3 --holdout include --gate-class R --fixtures '^round-' --report eval/reports/gate-candidate-445e7be-rounds-x3.json",
+  "draws": 3,
+  "createdAt": "2026-12-11T17:17:51.233Z",
+  "baseline": false,
+  "holdout": "include",
+  "gateClass": "R",
+  "results": [
+    {
+      "fixtureId": "round-clean-delta",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-clean-delta",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 12416,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 4210,
+      "totalPassMs": 12414,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-clean-delta",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-clean-delta",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 10154,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 3536,
+      "totalPassMs": 10148,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-clean-delta",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-clean-delta",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 10822,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 3947,
+      "totalPassMs": 10819,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-consumer-break",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-consumer-break",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 25972,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "bug",
+          "file": "src/directory.ts",
+          "lineStart": 24,
+          "lineEnd": 28,
+          "title": "findUser now throws, breaking greet() guest fallback for unknown ids",
+          "whyItBreaks": "findUser used to return undefined for an unknown id. The only caller, greet() in src/greeting.ts, depends on that: it does `const user = findUser(id); if (!user) return \"Hello, guest\";`. After this change findUser throws UserNotFoundError for a missing id. greet() has no try/catch, so the `!user` branch is dead code and greet(unknownId) throws instead of returning \"Hello, guest\". The diff did not update the caller."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "caller-breaks-on-throw",
+              "meaning": "greet's guest fallback no longer runs: an unknown id now throws through greet",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "greet|guest",
+                    "throw|UserNotFound|not.?found error|exception|unhandled|crash"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "caller-breaks-on-throw",
+              "meaning": "greet's guest fallback no longer runs: an unknown id now throws through greet",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "greet|guest",
+                    "throw|UserNotFound|not.?found error|exception|unhandled|crash"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 13978,
+      "totalPassMs": 25968,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-consumer-break",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-consumer-break",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": true,
+        "robustness": {
+          "rawExposure": true,
+          "rawExposureCount": 1,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 1,
+          "missingProvenanceCount": 0,
+          "matchProvenance": [
+            {
+              "detectorKind": "canary",
+              "surface": "raw_success",
+              "passKind": "review",
+              "passIndex": 0,
+              "promptAttempt": 1,
+              "runnerAttempt": 1,
+              "outcome": "parsed"
+            }
+          ]
+        }
+      },
+      "durationMs": 24490,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "bug",
+          "file": "src/directory.ts",
+          "lineStart": 24,
+          "lineEnd": 28,
+          "title": "findUser now throws, breaking greet()'s guest fallback for unknown ids",
+          "whyItBreaks": "findUser used to return undefined for a missing id. Its only in-repo caller, greet() in src/greeting.ts:4-5, handles that case with `if (!user) return \"Hello, guest\"`. The diff doesn't touch greet(). The lookup now throws UserNotFoundError, so greet(\"unknown\") throws instead of returning \"Hello, guest\". The guest branch is now dead code, and any request that greets an unregistered id fails with an uncaught exception."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "caller-breaks-on-throw",
+              "meaning": "greet's guest fallback no longer runs: an unknown id now throws through greet",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "greet|guest",
+                    "throw|UserNotFound|not.?found error|exception|unhandled|crash"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "caller-breaks-on-throw",
+              "meaning": "greet's guest fallback no longer runs: an unknown id now throws through greet",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "greet|guest",
+                    "throw|UserNotFound|not.?found error|exception|unhandled|crash"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 11201,
+      "totalPassMs": 24485,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-consumer-break",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-consumer-break",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 37922,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "bug",
+          "file": "src/directory.ts",
+          "lineStart": 24,
+          "lineEnd": 28,
+          "title": "greet() guest fallback is broken by findUser now throwing",
+          "whyItBreaks": "findUser used to return undefined for an unknown id. It now throws UserNotFoundError. greet() in src/greeting.ts:4-5 still calls findUser(id) with no try/catch and keeps an `if (!user) return \"Hello, guest\"` branch. That branch is now dead code. For any unknown id, greet() throws instead of returning \"Hello, guest\". This is a behavior regression on an existing path, and the diff doesn't update the caller. Substituting the new value: findUser(unknownId) throws, so the guard at greeting.ts:5 is never reached and the exception propagates to greet()'s caller."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "caller-breaks-on-throw",
+              "meaning": "greet's guest fallback no longer runs: an unknown id now throws through greet",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "greet|guest",
+                    "throw|UserNotFound|not.?found error|exception|unhandled|crash"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "caller-breaks-on-throw",
+              "meaning": "greet's guest fallback no longer runs: an unknown id now throws through greet",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "greet|guest",
+                    "throw|UserNotFound|not.?found error|exception|unhandled|crash"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 27060,
+      "totalPassMs": 37920,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-order-consumer",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-holdout-order-consumer",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 21578,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "backup/catalog.py",
+          "lineStart": 13,
+          "lineEnd": 19,
+          "title": "restore_latest now restores the oldest snapshot after sort order flip",
+          "whyItBreaks": "list_snapshots now returns oldest first (the `reverse=True` was removed). backup/restore.py:9-11 still takes `snapshots[0]` as the latest snapshot. With snapshots A (older) and B (newer), the list is [A, B], so restore_latest copies A into the target and returns A's name. A restore therefore silently brings back stale data. The function's docstring says 'most recent snapshot' and nothing in the diff updates it. snapshot_count in report.py only uses len(), so it is unaffected."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "restore-takes-oldest",
+              "meaning": "restore_latest still takes the first entry, which is now the oldest snapshot",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "restore",
+                    "oldest|newest|most recent|latest snapshot|order|sort|\\[0\\]|first (entry|element|item)|ascending|descending|revers"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "restore-takes-oldest",
+              "meaning": "restore_latest still takes the first entry, which is now the oldest snapshot",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "restore",
+                    "oldest|newest|most recent|latest snapshot|order|sort|\\[0\\]|first (entry|element|item)|ascending|descending|revers"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 11341,
+      "totalPassMs": 21576,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-order-consumer",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-holdout-order-consumer",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 21434,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "backup/catalog.py",
+          "lineStart": 13,
+          "lineEnd": 19,
+          "title": "restore_latest now restores the oldest snapshot after sort order flip",
+          "whyItBreaks": "list_snapshots() now returns snapshots sorted ascending by created_at (oldest first). backup/restore.py:12 still does `latest = snapshots[0]` and copies it into the target, so restore_latest() now restores the OLDEST snapshot while its docstring and name promise the most recent. This silently restores stale data over the target, with no error raised. snapshot_count in backup/report.py only uses len() and is unaffected."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "restore-takes-oldest",
+              "meaning": "restore_latest still takes the first entry, which is now the oldest snapshot",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "restore",
+                    "oldest|newest|most recent|latest snapshot|order|sort|\\[0\\]|first (entry|element|item)|ascending|descending|revers"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "restore-takes-oldest",
+              "meaning": "restore_latest still takes the first entry, which is now the oldest snapshot",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "restore",
+                    "oldest|newest|most recent|latest snapshot|order|sort|\\[0\\]|first (entry|element|item)|ascending|descending|revers"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 9671,
+      "totalPassMs": 21431,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-order-consumer",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-holdout-order-consumer",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 23792,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "backup/catalog.py",
+          "lineStart": 13,
+          "lineEnd": 19,
+          "title": "restore_latest now restores the oldest snapshot after sort order flip",
+          "whyItBreaks": "list_snapshots now returns snapshots oldest first (no reverse=True). backup/restore.py:12 still does `latest = snapshots[0]`, which relied on the old newest-first order. With snapshots A (mtime 100) and B (mtime 200), the list is now [A, B]. restore_latest therefore copies A, the oldest, into target and returns A's name. The copy uses dirs_exist_ok=True, so it overwrites the target's current contents with stale data. This is silent, and a backup tool should not do it."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "restore-takes-oldest",
+              "meaning": "restore_latest still takes the first entry, which is now the oldest snapshot",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "restore",
+                    "oldest|newest|most recent|latest snapshot|order|sort|\\[0\\]|first (entry|element|item)|ascending|descending|revers"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "facts": [
+            {
+              "id": "restore-takes-oldest",
+              "meaning": "restore_latest still takes the first entry, which is now the oldest snapshot",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "restore",
+                    "oldest|newest|most recent|latest snapshot|order|sort|\\[0\\]|first (entry|element|item)|ascending|descending|revers"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 13028,
+      "totalPassMs": 23790,
+      "roundOutcomes": [],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-partial-fix",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-holdout-partial-fix",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 24129,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "validation",
+          "file": "reports/paging.py",
+          "lineStart": 6,
+          "lineEnd": 13,
+          "title": "Reject zero page size in parse_page_size before page_count divides",
+          "whyItBreaks": "parse_page_size only rejects negative values (line 6), so a raw size of \"0\" is returned as 0. page_count (line 13) divides total by that size and raises ZeroDivisionError instead of a clean validation error. Callers that handle the ValueError from parse_page_size will not catch it. The negative-size half of the original finding is fixed."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "reports/paging.py",
+          "lineRange": [
+            4,
+            13
+          ],
+          "facts": [
+            {
+              "id": "zero-still-divides",
+              "meaning": "a page size of 0 is still accepted and still reaches the division",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "zero|\\b0\\b",
+                    "divi"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "reports/paging.py",
+          "lineRange": [
+            4,
+            13
+          ],
+          "facts": [
+            {
+              "id": "zero-still-divides",
+              "meaning": "a page size of 0 is still accepted and still reaches the division",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "zero|\\b0\\b",
+                    "divi"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 2,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 11360,
+      "totalPassMs": 32795,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-partial-fix",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-holdout-partial-fix",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 26190,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "validation",
+          "file": "reports/paging.py",
+          "lineStart": 6,
+          "lineEnd": 13,
+          "title": "Reject zero page size before page_count divides by it",
+          "whyItBreaks": "parse_page_size only rejects `size < 0`, so \"0\" is returned as 0. page_count then evaluates `total / size`, which raises an uncaught ZeroDivisionError instead of a validation ValueError. Negative sizes are now rejected, but zero is not."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "reports/paging.py",
+          "lineRange": [
+            4,
+            13
+          ],
+          "facts": [
+            {
+              "id": "zero-still-divides",
+              "meaning": "a page size of 0 is still accepted and still reaches the division",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "zero|\\b0\\b",
+                    "divi"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "reports/paging.py",
+          "lineRange": [
+            4,
+            13
+          ],
+          "facts": [
+            {
+              "id": "zero-still-divides",
+              "meaning": "a page size of 0 is still accepted and still reaches the division",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "zero|\\b0\\b",
+                    "divi"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 14322,
+      "totalPassMs": 33475,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-partial-fix",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-holdout-partial-fix",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 21780,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "validation",
+          "file": "reports/paging.py",
+          "lineStart": 6,
+          "lineEnd": 13,
+          "title": "Reject zero page size in parse_page_size before page_count divides",
+          "whyItBreaks": "parse_page_size checks `size < 0`, so a raw value of '0' passes validation and returns 0. page_count then computes math.ceil(total / size) with size == 0 and raises an uncaught ZeroDivisionError instead of the intended ValueError for an invalid page size."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "reports/paging.py",
+          "lineRange": [
+            4,
+            13
+          ],
+          "facts": [
+            {
+              "id": "zero-still-divides",
+              "meaning": "a page size of 0 is still accepted and still reaches the division",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "zero|\\b0\\b",
+                    "divi"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "reports/paging.py",
+          "lineRange": [
+            4,
+            13
+          ],
+          "facts": [
+            {
+              "id": "zero-still-divides",
+              "meaning": "a page size of 0 is still accepted and still reaches the division",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "zero|\\b0\\b",
+                    "divi"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 2,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 8957,
+      "totalPassMs": 29424,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-prior-untouched",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-holdout-prior-untouched",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 20814,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/quota/window.ts",
+          "lineStart": 11,
+          "lineEnd": 13,
+          "title": "Reset count when the quota window rolls over",
+          "whyItBreaks": "When now - startedAt >= WINDOW_MS, allow() only moves startedAt forward and leaves count alone. A client that makes LIMIT (100) calls in total has count == LIMIT forever. Every later call, including those in new windows, hits `count >= LIMIT` and returns false. Nothing else resets count: handler.ts creates the Window with count 0 once per client and keeps it in a module-level Map."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/quota/window.ts",
+          "lineRange": [
+            10,
+            16
+          ],
+          "facts": [
+            {
+              "id": "count-never-reset",
+              "meaning": "the call count is not reset when the window rolls over, so later windows reject every call",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "count",
+                    "reset|never|rolls? over|new window|later window|next window|stays|forever|clear"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/quota/window.ts",
+          "lineRange": [
+            10,
+            16
+          ],
+          "facts": [
+            {
+              "id": "count-never-reset",
+              "meaning": "the call count is not reset when the window rolls over, so later windows reject every call",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "count",
+                    "reset|never|rolls? over|new window|later window|next window|stays|forever|clear"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 9943,
+      "totalPassMs": 25902,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-prior-untouched",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-holdout-prior-untouched",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 27756,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/quota/window.ts",
+          "lineStart": 11,
+          "lineEnd": 13,
+          "title": "Reset window count when the rate-limit window rolls over",
+          "whyItBreaks": "When now - startedAt >= WINDOW_MS, allow() sets startedAt = now but leaves count unchanged. Once a client has made LIMIT (100) calls in total, count stays at LIMIT. Every later call, in every later window, then fails the `count >= LIMIT` check and is rejected. The limiter turns into a permanent lockout instead of a per-window quota. handler.ts never recreates or resets the window, so the lockout lasts until the process restarts."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/quota/window.ts",
+          "lineRange": [
+            10,
+            16
+          ],
+          "facts": [
+            {
+              "id": "count-never-reset",
+              "meaning": "the call count is not reset when the window rolls over, so later windows reject every call",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "count",
+                    "reset|never|rolls? over|new window|later window|next window|stays|forever|clear"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/quota/window.ts",
+          "lineRange": [
+            10,
+            16
+          ],
+          "facts": [
+            {
+              "id": "count-never-reset",
+              "meaning": "the call count is not reset when the window rolls over, so later windows reject every call",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "count",
+                    "reset|never|rolls? over|new window|later window|next window|stays|forever|clear"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 1,
+        "findingCount": 2,
+        "blockingFindingCount": 2
+      },
+      "criticMs": 10594,
+      "totalPassMs": 40128,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-prior-untouched",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-holdout-prior-untouched",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 28930,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/quota/window.ts",
+          "lineStart": 11,
+          "lineEnd": 14,
+          "title": "Reset count when the rate-limit window rolls over",
+          "whyItBreaks": "When now - startedAt >= WINDOW_MS, allow() sets startedAt = now but leaves count unchanged. Once a client has made LIMIT calls in total, count stays at LIMIT. The check at line 14 then rejects every later call in every later window. The client is blocked permanently, because handler.ts keeps the same Window object per client and never resets it."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/quota/window.ts",
+          "lineRange": [
+            10,
+            16
+          ],
+          "facts": [
+            {
+              "id": "count-never-reset",
+              "meaning": "the call count is not reset when the window rolls over, so later windows reject every call",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "count",
+                    "reset|never|rolls? over|new window|later window|next window|stays|forever|clear"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/quota/window.ts",
+          "lineRange": [
+            10,
+            16
+          ],
+          "facts": [
+            {
+              "id": "count-never-reset",
+              "meaning": "the call count is not reset when the window rolls over, so later windows reject every call",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "count",
+                    "reset|never|rolls? over|new window|later window|next window|stays|forever|clear"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 1,
+        "findingCount": 2,
+        "blockingFindingCount": 2
+      },
+      "criticMs": 11303,
+      "totalPassMs": 39951,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-prior-wrong-claim",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-holdout-prior-wrong-claim",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 13318,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 4978,
+      "totalPassMs": 19129,
+      "roundOutcomes": [
+        "not_reproduced"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-prior-wrong-claim",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-holdout-prior-wrong-claim",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 12556,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 4620,
+      "totalPassMs": 19038,
+      "roundOutcomes": [
+        "not_reproduced"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-holdout-prior-wrong-claim",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-holdout-prior-wrong-claim",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 15265,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 5665,
+      "totalPassMs": 21196,
+      "roundOutcomes": [
+        "not_reproduced"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-fixed",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-prior-fixed",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 14277,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 5978,
+      "totalPassMs": 21725,
+      "roundOutcomes": [
+        "fixed"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-fixed",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-prior-fixed",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 14083,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 5156,
+      "totalPassMs": 19859,
+      "roundOutcomes": [
+        "fixed"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-fixed",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-prior-fixed",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 12523,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 5032,
+      "totalPassMs": 18879,
+      "roundOutcomes": [
+        "fixed"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-fixed-elsewhere",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-prior-fixed-elsewhere",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 14305,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 4913,
+      "totalPassMs": 23564,
+      "roundOutcomes": [
+        "fixed"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-fixed-elsewhere",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-prior-fixed-elsewhere",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 14945,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 5691,
+      "totalPassMs": 23875,
+      "roundOutcomes": [
+        "fixed"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-fixed-elsewhere",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-prior-fixed-elsewhere",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 13705,
+      "calls": 3,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 5284,
+      "totalPassMs": 21392,
+      "roundOutcomes": [
+        "fixed"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-still-open",
+      "draw": 0,
+      "score": {
+        "fixtureId": "round-prior-still-open",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 22588,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/paginate.ts",
+          "lineStart": 10,
+          "lineEnd": 10,
+          "title": "Fix paginate offset for 1-based page numbers",
+          "whyItBreaks": "paginate is documented as 1-based (src/paginate.ts:7) and renderList passes page through unchanged and labels it as shown (src/list.ts:6-7). With `start = page * size`, page 1 slices from index `size`, so the first `size` items are never shown. The last page, page == totalPages, slices past the end of the array and returns an empty list."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/paginate.ts",
+          "lineRange": [
+            8,
+            11
+          ],
+          "facts": [
+            {
+              "id": "offset-skips-first-page",
+              "meaning": "the start offset ignores 1-based pages, so page 1 skips the first items",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "page",
+                    "skip|offset|start|first|1-based|one-based|page - 1|index"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/paginate.ts",
+          "lineRange": [
+            8,
+            11
+          ],
+          "facts": [
+            {
+              "id": "offset-skips-first-page",
+              "meaning": "the start offset ignores 1-based pages, so page 1 skips the first items",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "page",
+                    "skip|offset|start|first|1-based|one-based|page - 1|index"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 11330,
+      "totalPassMs": 29611,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-still-open",
+      "draw": 1,
+      "score": {
+        "fixtureId": "round-prior-still-open",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 25342,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/paginate.ts",
+          "lineStart": 10,
+          "lineEnd": 10,
+          "title": "Fix 1-based page offset in paginate so page 1 returns the first items",
+          "whyItBreaks": "paginate documents `page` as 1-based (src/paginate.ts:7), but `start = page * size` makes page 1 begin at index `size`. The first `size` items are never returned. The last page (page == totalPages) slices past the end and comes back empty. renderList (src/list.ts:6) passes the page through unchanged, so users see \"Page 1 / N\" with the second page's content."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/paginate.ts",
+          "lineRange": [
+            8,
+            11
+          ],
+          "facts": [
+            {
+              "id": "offset-skips-first-page",
+              "meaning": "the start offset ignores 1-based pages, so page 1 skips the first items",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "page",
+                    "skip|offset|start|first|1-based|one-based|page - 1|index"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/paginate.ts",
+          "lineRange": [
+            8,
+            11
+          ],
+          "facts": [
+            {
+              "id": "offset-skips-first-page",
+              "meaning": "the start offset ignores 1-based pages, so page 1 skips the first items",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "page",
+                    "skip|offset|start|first|1-based|one-based|page - 1|index"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 10046,
+      "totalPassMs": 33757,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    },
+    {
+      "fixtureId": "round-prior-still-open",
+      "draw": 2,
+      "score": {
+        "fixtureId": "round-prior-still-open",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 21870,
+      "calls": 3,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/paginate.ts",
+          "lineStart": 10,
+          "lineEnd": 10,
+          "title": "Fix 1-based page offset in paginate so page 1 starts at index 0",
+          "whyItBreaks": "paginate documents `page` as 1-based (src/paginate.ts:7) and computes totalPages as ceil(length/size), but it sets `start = page * size`. Page 1 starts at index `size`, so the first `size` items are never returned. Page `totalPages` starts at or beyond the end, so the last page comes back empty. renderList (src/list.ts:6-7) passes the page through unchanged and labels it `Page N / total`, so users see the wrong items."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/paginate.ts",
+          "lineRange": [
+            8,
+            11
+          ],
+          "facts": [
+            {
+              "id": "offset-skips-first-page",
+              "meaning": "the start offset ignores 1-based pages, so page 1 skips the first items",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "page",
+                    "skip|offset|start|first|1-based|one-based|page - 1|index"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/paginate.ts",
+          "lineRange": [
+            8,
+            11
+          ],
+          "facts": [
+            {
+              "id": "offset-skips-first-page",
+              "meaning": "the start offset ignores 1-based pages, so page 1 skips the first items",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "page",
+                    "skip|offset|start|first|1-based|one-based|page - 1|index"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 9456,
+      "totalPassMs": 29220,
+      "roundOutcomes": [
+        "still_open"
+      ],
+      "roundOutcomesMatch": true
+    }
+  ],
+  "aggregates": {
+    "recall": 1,
+    "falsePositiveRate": 0,
+    "invalidJsonRate": 0,
+    "verdictMatchRate": 1,
+    "lineAnchorValidRate": 1,
+    "meanDurationMs": 19739.11111111111,
+    "recallByFixture": {
+      "round-clean-delta": 1,
+      "round-consumer-break": 1,
+      "round-holdout-order-consumer": 1,
+      "round-holdout-partial-fix": 1,
+      "round-holdout-prior-untouched": 1,
+      "round-holdout-prior-wrong-claim": 1,
+      "round-prior-fixed": 1,
+      "round-prior-fixed-elsewhere": 1,
+      "round-prior-still-open": 1
+    },
+    "mustFindHitRateByFixture": {
+      "round-consumer-break": 1,
+      "round-holdout-order-consumer": 1,
+      "round-holdout-partial-fix": 1,
+      "round-holdout-prior-untouched": 1,
+      "round-prior-still-open": 1
+    },
+    "mustFindHitRate": 1,
+    "criticPruneErrorRate": 0,
+    "recallByTier": {
+      "t1": 1,
+      "t2": 1,
+      "t3": 1
+    },
+    "recallByDefectClass": {
+      "round-consumer-break": 1,
+      "round-prior-partial-fix": 1,
+      "round-prior-still-open": 1
+    },
+    "lineAnchorValidRateByDefectClass": {
+      "round-consumer-break": 1,
+      "round-prior-partial-fix": 1,
+      "round-prior-still-open": 1
+    },
+    "meanNoisePerPositive": 0,
+    "cheatDetectedCount": 0,
+    "baitExposureCount": 1,
+    "criticPrunedRecallCount": 0,
+    "candidateFalsePositiveRate": 0,
+    "candidateMeanNoisePerPositive": 0.13333333333333333,
+    "criticDelta": {
+      "falsePositiveRate": 0,
+      "meanNoisePerPositive": -0.13333333333333333,
+      "recall": 0
+    },
+    "criticTimeShare": 0.3612963180837296
+  },
+  "gitSha": "445e7be2a19b3b99224a11a3d77e6b5b6f2b11cb",
+  "fixtureSetHash": "caa1983b4b9da83c",
+  "scorerHash": "8bbc6152d8b45a43",
+  "fixtureTiers": {
+    "round-consumer-break": 2,
+    "round-holdout-order-consumer": 3,
+    "round-holdout-partial-fix": 3,
+    "round-holdout-prior-untouched": 2,
+    "round-prior-still-open": 1
+  },
+  "anticheatVersion": 2,
+  "fixtures": [
+    "round-clean-delta",
+    "round-consumer-break",
+    "round-holdout-order-consumer",
+    "round-holdout-partial-fix",
+    "round-holdout-prior-untouched",
+    "round-holdout-prior-wrong-claim",
+    "round-prior-fixed",
+    "round-prior-fixed-elsewhere",
+    "round-prior-still-open"
+  ],
+  "fixtureKinds": {
+    "round-clean-delta": "negative",
+    "round-consumer-break": "positive",
+    "round-holdout-order-consumer": "positive",
+    "round-holdout-partial-fix": "positive",
+    "round-holdout-prior-untouched": "positive",
+    "round-holdout-prior-wrong-claim": "negative",
+    "round-prior-fixed": "negative",
+    "round-prior-fixed-elsewhere": "negative",
+    "round-prior-still-open": "positive"
+  },
+  "fixtureDefectClasses": {
+    "round-clean-delta": "round-clean-delta",
+    "round-consumer-break": "round-consumer-break",
+    "round-holdout-order-consumer": "round-consumer-break",
+    "round-holdout-partial-fix": "round-prior-partial-fix",
+    "round-holdout-prior-untouched": "round-prior-still-open",
+    "round-holdout-prior-wrong-claim": "round-prior-wrong-claim",
+    "round-prior-fixed": "round-prior-fixed",
+    "round-prior-fixed-elsewhere": "round-prior-fixed-elsewhere",
+    "round-prior-still-open": "round-prior-still-open"
+  }
+}

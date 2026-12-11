@@ -150,7 +150,9 @@ self-hosted workflow 只在 repository variable `NEEDLEFISH_DELTA_ROUNDS`
 程式碼）仍可能被弄壞。另一個獨立 pass 在這個 head 重新檢查每一個先前的
 finding；資料來自受信任的 state marker，絕不來自貼文。每個先前 finding
 得到 `still_present`（維持 open，不再發新的 inline comment）、`fixed` 或
-`not_reproduced`。P0-P2 的先前 finding 若未被處理（重新檢查失敗、逾時、
+`not_reproduced`。`fixed` 或 `not_reproduced` 的 evidence 必須引用這個 head 上
+某個檔案的 `path:line`；沒有引用就視為格式錯誤的 disposition。P0-P2 的先前
+finding 若未被處理（重新檢查失敗、逾時、
 沒有或格式錯誤的 disposition，或 critic 既沒保留重新提出的 finding，也沒保留
 頂替它的 finding），會加入一個點名它的 blocking residual risk，因此該輪不會
 pass。Verdict 規則不變。
