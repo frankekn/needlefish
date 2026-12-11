@@ -30,11 +30,13 @@ export interface DeltaDiff {
 	readonly changedFiles: readonly ChangedFile[];
 }
 
-// standIn: the round reports the prior in place of another finding the critic
-// kept, whose own text it does not report. Such a round does not vouch for the
-// whole pull request.
+// overruled: the round reports the prior with a finding the critic did not
+// return as such, in the place of another kept finding (stand-in) or at a
+// raised severity (floor). Only the re-check vouches for that finding, and a
+// re-check can answer a prior with another defect, so such a round does not
+// vouch for the whole pull request.
 export type PriorOutcome =
-	| { readonly status: "still_open"; readonly finding: Finding; readonly standIn?: true }
+	| { readonly status: "still_open"; readonly finding: Finding; readonly overruled?: true }
 	| { readonly status: "fixed" | "not_reproduced" | "inconclusive" };
 
 type Disposition =
@@ -233,6 +235,7 @@ export function settlePriors(
 	const linked = new Map<number, Finding>();
 	const reported = new Map<Finding, Finding>();
 	const taken = new Set<Finding>();
+	const overruled = new Set<number>();
 	const settle = (index: number, own: Finding, kept: Finding, finding: Finding): void => {
 		const prior = priors[index];
 		// The re-emitted finding was admitted at a blocking severity, so its
@@ -242,7 +245,9 @@ export function settlePriors(
 			: finding;
 		taken.add(kept);
 		linked.set(index, stillOpen);
-		if (stillOpen !== kept) reported.set(kept, stillOpen);
+		if (stillOpen === kept) return;
+		reported.set(kept, stillOpen);
+		overruled.add(index);
 	};
 	for (const [index, own] of reEmitted) {
 		const hit = final.findings.find((f) => !taken.has(f) && restoredFrom(f, own));
@@ -253,9 +258,9 @@ export function settlePriors(
 	// critic keeps only the second defect, the round reports the prior in its
 	// place and loses the second report. That recall loss is accepted: linking
 	// the prior to the kept finding's own text would let a confirmed prior leave
-	// the state whenever that text is a second defect. The outcome is marked, so
-	// the adapter makes the next round a full review, which bounds the loss to
-	// one round. No credit where the choice is not forced: two priors at one
+	// the state whenever that text is a second defect. The outcome is marked
+	// overruled, so the adapter makes the next round a full review, which bounds
+	// the loss to one round. No credit where the choice is not forced: two priors at one
 	// place (a kept finding there could be either's, and the re-check can answer
 	// both with one finding, which a credit for each would report twice), or two
 	// kept findings there (taking one by the critic's order would make the result
@@ -264,19 +269,17 @@ export function settlePriors(
 	// have kept as blocking.
 	const samePlace = (a: Finding, b: Finding): boolean =>
 		a.file === b.file && a.category === b.category && a.lineStart === b.lineStart;
-	const stoodIn = new Set<number>();
 	for (const [index, own] of reEmitted) {
 		if (linked.has(index) || !BLOCKING.has(priors[index].severity)) continue;
 		if ([...reEmitted].some(([other, theirs]) => other !== index && samePlace(theirs, own))) continue;
 		const kept = final.findings.filter((f) => !taken.has(f) && samePlace(f, own));
 		if (kept.length !== 1) continue;
 		settle(index, own, kept[0], { ...own, severity: kept[0].severity, confidence: kept[0].confidence });
-		stoodIn.add(index);
 	}
 	const residuals = [...final.residual_risks];
 	const outcomes = priors.map((prior, index): PriorOutcome => {
 		const finding = linked.get(index);
-		if (finding) return { status: "still_open", finding, ...(stoodIn.has(index) ? { standIn: true as const } : {}) };
+		if (finding) return { status: "still_open", finding, ...(overruled.has(index) ? { overruled: true as const } : {}) };
 		const disposition = dispositions.get(index);
 		if (disposition?.status === "fixed" || disposition?.status === "not_reproduced") {
 			return { status: disposition.status };

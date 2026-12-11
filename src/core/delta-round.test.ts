@@ -491,13 +491,13 @@ test("a prior the critic keeps only in the delta review's words stays open as th
 	]);
 	const [outcome] = outcomes;
 	assert.ok(outcome.status === "still_open" && result.findings.includes(outcome.finding), "the open prior is the finding the round reports");
-	assert.ok(outcome.status === "still_open" && outcome.standIn === true, "the outcome says a kept finding stood in, so the adapter makes the next round full");
+	assert.ok(outcome.status === "still_open" && outcome.overruled === true, "the outcome says the critic was overruled, so the adapter makes the next round full");
 	assert.equal(unsettledReasons(result.residualRisks).length, 0);
 });
 
-for (const [name, kept, standIn] of [
-	["the re-emitted finding's", finding({ severity: "P3", confidence: 0.5 }), undefined],
-	["the delta review's", { ...REWORDED, severity: "P3", confidence: 0.5 }, true],
+for (const [name, kept] of [
+	["the re-emitted finding's", finding({ severity: "P3", confidence: 0.5 })],
+	["the delta review's", { ...REWORDED, severity: "P3", confidence: 0.5 }],
 ] as const) {
 	test("a P2 prior the critic keeps at P3 in " + name + " words stays open at P2", async (t) => {
 		const p2 = finding({ severity: "P2" });
@@ -514,7 +514,7 @@ for (const [name, kept, standIn] of [
 		assert.deepEqual(result.findings.map((f) => [f.title, f.whyItBreaks, f.severity, f.confidence]), [[p2.title, p2.whyItBreaks, "P2", 0.9]]);
 		const [outcome] = outcomes;
 		assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0]);
-		assert.ok(outcome.status === "still_open" && outcome.standIn === standIn, "only a kept finding that is not the prior's own counts as a stand-in");
+		assert.ok(outcome.status === "still_open" && outcome.overruled === true, "a raised severity overrules the critic too, so the next round is full");
 		assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks), []);
 	});
 }
@@ -614,7 +614,7 @@ for (const [name, ownAt] of [["first", 0], ["last", 1]] as const) {
 		);
 		const [outcome] = outcomes;
 		assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[ownAt], "the prior links to its own finding");
-		assert.ok(outcome.status === "still_open" && outcome.standIn === undefined);
+		assert.ok(outcome.status === "still_open" && outcome.overruled === undefined, "a finding the critic kept as it stands overrules nothing");
 		assert.equal(unsettledReasons(result.residualRisks).length, 0);
 	});
 }
