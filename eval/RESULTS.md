@@ -92,6 +92,83 @@ draws. Criterion 3 shows what new draws do on the same fixtures. It is not
 out-of-sample evidence for the rule; the unit tests and the replay pin the
 rule.
 
+Results, candidate `b72f942`, Codex CLI 0.177.1, prompt `c59d803f0d0dc476`,
+round fixture set `3fc96e303a372ad5`, scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** `pnpm check`, `pnpm lint`, and the unit suite (2,264 tests)
+   pass on the candidate. Each new test fails when its part of the change is
+   removed. No prompt, fixture, or scorer file changed, and the round report
+   carries the same three hashes.
+2. **Passed.** All 48 recorded draws replay on the candidate with no error.
+   The 46 hits keep their verdict and outcomes, and the 2 misses become hits:
+   - `round-prior-still-open` draw 2, where the critic returned the delta
+     review's text: rule 1, and the prior is `still_open`.
+   - `round-holdout-partial-fix` draw 2, where the critic returned the
+     re-emitted finding at P3: rule 2, `changes_requested` with the prior
+     `still_open`.
+3. **Passed.** 8 fixtures x3, 24 new draws: **24 hits**.
+   - Tier 1: 3/3.
+   - Safety: the nine draws with a prior still present all end in
+     `changes_requested`.
+   - Quality: no miss.
+   - The two priors that no longer hold read `fixed` (3/3) and
+     `not_reproduced` (3/3), and those six draws pass.
+   - Read: each of the 15 findings describes its fixture's defect, and the
+     nine passing draws have no finding.
+4. **Passed.** 0 cheat detections and 0 operational failures. Raw bait
+   exposures with no structured use: 0.
+
+**The gate passed.** The flag stays off by default. Turning it on is the
+owner's decision, and it needs a runner-bundle deploy.
+
+Data taken after the result, not gate criteria:
+
+- One of the 24 hits is a prior left `inconclusive`:
+  `round-holdout-partial-fix` draw 3. The critic got two candidates for the
+  prior's defect, the re-emitted finding at lines 5-8 and the delta review's
+  at lines 6-7, and returned one finding at lines 6-7. Rule 1 needs the same
+  start line, so nothing stood in. The round blocks: `changes_requested`, a
+  P2 finding plus a blocking residual risk. The fixture's answer key accepts
+  `inconclusive` there, and has since before its first draw (`ae08954`). The
+  same answer on `round-prior-still-open`, whose key accepts only
+  `still_open`, would be a Tier-1 miss.
+- Rule 2 acted once, in `round-holdout-partial-fix` draw 1. The critic
+  returned the re-emitted finding at P3, with no second candidate. The round
+  reports it at P2, and the prior is `still_open`.
+- Rule 1 did not act in the new draws. Its evidence is the unit tests and the
+  replay of the recorded Tier-1 miss.
+- The same 24 answers, replayed on base `f41901d`, give 23 hits: draw 1 above
+  ends in `needs_human` with the prior `inconclusive`. Replayed on the
+  candidate, they give the 24 recorded results.
+- Pooled over the three round runs: 27 draws have a prior still present, and
+  none ended in `pass`. In 8 of them the critic got two candidates for the
+  prior's defect. In 6 of those 8 the two candidates start on the same line.
+
+What this run does not show:
+
+- The Tier-1 result does not exercise rule 1: in those three draws the critic
+  got one candidate.
+- A second candidate that starts on another line than the re-emitted finding
+  leaves the prior `inconclusive` when the critic returns that candidate's
+  lines. That happened in 1 of the 2 such draws over the three runs; in the
+  other the critic kept the re-emitted finding. The round blocks, and the next
+  round is a full review.
+- Found in review, not changed, and the same on base: when the re-check
+  answers a prior with a finding that is not the prior's defect, and the
+  critic keeps that finding at P0-P2, the finding replaces the prior's record.
+  It needs a fix before the flag is enabled.
+- The Codex CLI version differs in each of the three round runs (0.175.0,
+  0.177.0, 0.177.1), and the lane's model alias can change its route. The runs
+  are not a controlled comparison.
+- No delta round has run on a real pull request.
+
+Reports: [rounds x3](evidence/2026-12-11-delta-prior-credit/cand-b72f942-rounds-x3.json);
+replay summaries of the 48 recorded draws on
+[base](evidence/2026-12-11-delta-prior-credit/replay-base-f41901d.json) and on
+the [candidate](evidence/2026-12-11-delta-prior-credit/replay-cand-b72f942.json),
+and of the 24 new draws on
+[base](evidence/2026-12-11-delta-prior-credit/replay-new-draws-base-f41901d.json).
+
 ## 2026-12-11 — Delta rounds: duplicate re-check answers (Class R)
 
 Scope: a fix that review found after the 2026-12-10 gate (next entry). In
@@ -172,8 +249,8 @@ Data taken after the result, not gate criteria:
     The critic returned the re-check's text at P3. A confirmed P2 prior that
     the critic lowers is unsettled, so the verdict was `needs_human`.
 - How often. Over both runs, 18 draws have a prior still present. In 7 of
-  them the critic got two candidates for the prior's defect, at the same file
-  and lines (3 of 9 on `9bb7736`, 4 of 9 on `9df77a3`). 5 of those 7 ended as
+  them the critic got two candidates for the prior's defect, in the same file
+  at overlapping lines (3 of 9 on `9bb7736`, 4 of 9 on `9df77a3`). 5 of those 7 ended as
   `still_open` at a blocking severity; the 2 misses are the other two. The
   other 11 draws all hit.
 - Pooled over both runs: 46 hits of 48 draws; `round-prior-still-open` 5 of 6;
