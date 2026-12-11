@@ -651,6 +651,22 @@ test("a kept delta review finding at a place two dropped priors share is credite
 	}
 });
 
+test("a P3 prior the critic keeps as it stands is open and overrules nothing", async (t) => {
+	const p3 = finding({ severity: "P3", confidence: 0.5 });
+	const s = setup(t, {
+		review: reviewOut(),
+		verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: p3 }]),
+		critic: reviewOut([p3]),
+	});
+
+	const { result, outcomes } = await s.run([prior(p3)]);
+
+	assert.equal(result.verdict, "pass");
+	const [outcome] = outcomes;
+	assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0]);
+	assert.ok(outcome.status === "still_open" && outcome.overruled === undefined, "the round reports what the critic returned, so it still vouches for the whole pull request");
+});
+
 test("a P3 prior is not credited: a blocking finding the critic kept at its place stays in its own words", async (t) => {
 	const p3 = finding({ severity: "P3", confidence: 0.5 });
 	const s = setup(t, {

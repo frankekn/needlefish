@@ -5726,6 +5726,19 @@ for (const [name, kept] of [
 	});
 }
 
+test("a delta round that keeps a P3 prior open as the critic returned it still vouches for the whole pull request", async (t) => {
+	const p3 = { ...REFOUND_P1, severity: "P3" as const, confidence: 0.5 };
+	const d = deltaFixture(t, 987, deltaOutput([p3], [{ index: 0, disposition: "still_present", evidence: "README.md:5", finding: p3 }]));
+	seedRoundState(d, [{ ...PRIOR_P1, severity: "P3" }]);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	const state = parseState(finalReviewBody(d));
+	assert.ok(state?.v === 2);
+	assert.deepEqual(state.findings.map((f) => [f.severity, f.title]), [["P3", "header detection misreads line five"]]);
+	assert.equal(state.fullCoverage, true, "nothing overruled the critic, so the next round can be a delta round");
+});
+
 // --- §6.2: every doubt gives a full round, and the reason is posted ---
 
 test("a pre-delta v2 state gives a full round that prompts exactly like delta rounds off and records what the next round needs", async (t) => {
