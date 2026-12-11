@@ -28,11 +28,12 @@ request.
    re-emitted finding overlaps either of the two. An input that got a
    stand-in before gets the same one.
 2. Anchored priors. A round carries a still-open prior into a delta round
-   only when the reported finding is in the prior's file, its lines overlap
-   the prior's recorded lines, and the changes since the previous head did
-   not touch that file. Otherwise the adapter records the round as not
-   vouching for the whole pull request, and the next round is a full review.
-   The round's own verdict, findings, and outcomes do not change.
+   only when the reported finding is at the prior's recorded file, category,
+   and start line, and that file is one of the pull request's changed paths,
+   as git lists them, that the changes since the previous head did not touch.
+   Otherwise the adapter records the round as not vouching for the whole pull
+   request, and the next round is a full review. The round's own verdict,
+   findings, and outcomes do not change.
 
 Rule 1 changes what a round reports: a prior reads `still_open` on inputs
 where it read `inconclusive`. Rule 2 changes only what the next round covers,
@@ -48,10 +49,22 @@ Known limits, stated before the draws:
   second, different defect in the same category on overlapping lines. Such a
   round is marked, so the next round is a full review.
 - Lines that are adjacent and do not overlap get no stand-in.
-- Rule 2 cannot see a re-check answer that names another defect on lines that
-  overlap the prior's, in a file the changes did not touch.
+- Rule 2 cannot see a re-check answer that names another defect of the
+  prior's category on the prior's start line, in a file the changes did not
+  touch.
 - Rule 2 treats any change to the prior's file as a move. A still-open prior
   in a file that the changes edited makes the next round full.
+
+Rule 2 was tightened after the first review of the change and before any
+draw. Its first version (`b722758`) compared the prior's path with the changed
+paths as text and accepted a finding on any line that overlapped the prior's.
+Two reviewers showed that a path git does not list, such as `./a.ts` for
+`a.ts`, passed that test in a file the changes had edited. The file test now
+needs a path git lists. The place is the prior's file, category, and start
+line because the recorded draws support no wider one: in the 18 draws where
+the changes did not touch the prior's file, the re-check answered at all three
+in 18 (its last line differed in 3). The criteria below are unchanged. The
+replay of criterion 2 ran on `b722758` and runs again on the final candidate.
 
 What no draw can show: an eval draw does not post, so no draw reads the
 recorded coverage. Rule 2 is pinned by unit tests only. `settlePriors` runs
