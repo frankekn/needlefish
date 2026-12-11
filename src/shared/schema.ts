@@ -44,6 +44,15 @@ export interface UntrackedSkippedFile {
 	readonly reason: "per_file_cap" | "total_cap";
 }
 
+// Set only on a delta round's bundle, so a full round's bundle stays unchanged.
+export interface RoundContext {
+	readonly kind: "follow_up";
+	readonly previousHead: string;
+	readonly mergeBase: string;
+	readonly diff: string;
+	readonly outsideDiff: string;
+}
+
 export interface Bundle {
 	readonly repoPath: string;
 	readonly baseSha: string;
@@ -57,6 +66,7 @@ export interface Bundle {
 	readonly prMeta: PrMeta | null;
 	readonly deep: boolean;
 	readonly focus: string | null;
+	readonly round?: RoundContext;
 }
 
 export interface Finding {

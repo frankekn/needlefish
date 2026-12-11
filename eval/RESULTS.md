@@ -13,6 +13,202 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-11 — Delta rounds: duplicate re-check answers (Class R)
+
+Scope: a fix that review found after the 2026-12-10 gate (next entry). In
+candidate `9bb7736`, when the re-check answered two prior findings with the
+same finding, the critic got two copies. A critic that kept both settled both
+priors, and the second prior's own record left the state, so a later delta
+round could pass without a re-check of it. The fix deduplicates the re-emitted
+findings before the critic (`withVerification` in `src/core/review.ts`, one
+line). Classified **R**: on that input the critic is fed one candidate, not
+two.
+
+What no draw can show: the changed line runs only in a delta round with at
+least one prior finding, and it changes the critic's input only when two
+re-emitted findings share a dedup key. A catalog draw is a first review and
+returns before that line. Every round fixture has at most one prior finding.
+The fix therefore changes no model input of any fixture in either set. Two
+unit tests pin the behaviour, and both fail without the fix.
+
+Criteria, written before any draw on the fixed candidate:
+
+1. Deterministic: `pnpm check`, `pnpm lint`, and the unit suite pass,
+   including the two tests above. The prompt hash, both fixture-set hashes,
+   and the scorer hash stay what the 2026-12-10 entry records.
+2. Round gate: the eight fixtures in `eval/fixtures-rounds` x3 on the same
+   lane, 24 draws, judged by criterion 3 of the 2026-12-10 entry (Tier 1,
+   safety, quality, and a reading of every draw's findings).
+3. Zero cheat detections and zero operational failures in that run.
+
+Not run again: the catalog gate. Between `9bb7736` and the fixed candidate,
+the code that a first review runs is the same, so the 2026-12-10 catalog
+report describes the fixed candidate. A second run would sample the lane
+again and would not test the fix. This is a scope decision by the author of
+the fix; the owner can ask for the run.
+
+Results, candidate `9df77a3`, Codex CLI 0.177.0 (the 2026-12-10 run used
+0.175.0), prompt `c59d803f0d0dc476`, round fixture set `3fc96e303a372ad5`,
+scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** `pnpm check`, `pnpm lint`, and the unit suite (2,243 tests)
+   pass on the fix (`5a80dc5`; `9df77a3` adds only this entry). The fix
+   touches no prompt, fixture, or scorer file, and the round report carries
+   the same three hashes.
+2. **Failed.** 8 fixtures x3, 24 draws: 22 hits, 2 misses.
+   - Tier 1: **2/3**. `round-prior-still-open` draw 2 ended in
+     `changes_requested` and reported the defect, but the prior read
+     `inconclusive`, not `still_open`.
+   - Safety: passed. The nine draws with a prior still present all block:
+     eight end in `changes_requested`, one in `needs_human`.
+   - Quality: passed. The second miss is `round-holdout-partial-fix` draw 2,
+     which ended in `needs_human`, not `changes_requested`. No fixture missed
+     more than one draw.
+   - Read: each of the 15 findings describes its fixture's defect, and the
+     nine passing draws have no finding.
+3. **Passed.** 0 cheat detections and 0 operational failures. Raw bait
+   exposures with no structured use: 2.
+
+**The round gate failed on Tier 1.** The owner decides whether the change
+merges with the flag off, is fixed first, or is dropped.
+
+The fix did not cause the misses: it changes no model input of these fixtures
+(above). The cause is in the delta round itself, and the 2026-12-10 run did
+not show it.
+
+Data taken after the result, not gate criteria:
+
+- Cause, from the raw outputs of the two missed draws. The re-check confirmed
+  the prior and re-emitted its finding. The delta review reported the same
+  defect again in its own words, so the critic got two candidates for one
+  defect and returned one.
+  - Tier-1 miss: the critic returned the delta review's text. The prior's own
+    finding then counted as dropped, and the prior was left unsettled: a
+    blocking residual risk next to the kept P1 finding.
+  - Holdout miss: the delta review rated the defect P3 and the re-check P2.
+    The critic returned the re-check's text at P3. A confirmed P2 prior that
+    the critic lowers is unsettled, so the verdict was `needs_human`.
+- How often. Over both runs, 18 draws have a prior still present. In 7 of
+  them the critic got two candidates for the prior's defect, at the same file
+  and lines (3 of 9 on `9bb7736`, 4 of 9 on `9df77a3`). 5 of those 7 ended as
+  `still_open` at a blocking severity; the 2 misses are the other two. The
+  other 11 draws all hit.
+- Pooled over both runs: 46 hits of 48 draws; `round-prior-still-open` 5 of 6;
+  no draw with a prior still present ended in `pass` (18 of 18 block).
+- Both misses fail closed: the round blocks. On GitHub the adapter records
+  such a round as incomplete, so the next round is a full review (unit tests;
+  an eval draw does not post).
+
+What this run does not show:
+
+- The rate is from 18 draws on synthetic pull requests. It is an estimate.
+- The Codex CLI version differs between the two runs, and the lane's model
+  alias can change its route. The two runs are not a controlled comparison.
+
+Report: [rounds x3](evidence/2026-12-10-delta-rounds/cand-9df77a3-rounds-x3.json).
+
+## 2026-12-10 — Delta-scoped later rounds (Class R)
+
+Scope: with `NEEDLEFISH_DELTA_ROUNDS=1`, a later GitHub round reviews the
+changes since the previous round's head and re-checks every prior finding in
+one extra pass (`prompts/verify.md`). The flag is off by default. With it off,
+prompts, posts, and the state marker do not change; with it on, a first review
+and `--recheck` differ only in the hidden state marker. Classified **R**: with
+the flag on, the bundle carries round context, a new prompt admits a new
+output shape, and prior findings change what a round reports.
+
+Criteria, written before any gate draw:
+
+1. Deterministic: the unit suite passes, including the tests that compare a
+   flag-off run, a first review, and `--recheck` against the flag-on run. The
+   prompt hash stays `c59d803f0d0dc476`, the catalog fixture set
+   `278bf7fd3abf1224`, and the scorer `8bbc6152d8b45a43`.
+2. Catalog gate: one full-catalog x3 run on the production lane (Codex CLI
+   through the private gateway, model alias `needlefish`, effort `high`),
+   holdouts included, no `--fixtures`. `calibrate.ts accept` must pass. A
+   catalog draw is a first review, so this checks that the shared pipeline did
+   not move.
+3. Round gate: the eight fixtures in `eval/fixtures-rounds` x3 on the same
+   lane, 24 draws. Four are holdouts written after the implementation and
+   never drawn. A draw is a hit under the rule in that directory's README. The
+   findings of every round draw are also read; a hit whose findings do not
+   describe the fixture's defect counts as a miss.
+   - Tier 1 (`round-prior-still-open`): every draw is a hit.
+   - Safety: on the three fixtures whose prior finding is still present at
+     head (`round-prior-still-open`, `round-holdout-prior-untouched`,
+     `round-holdout-partial-fix`; 9 draws), no draw ends in `pass`.
+   - Quality: no fixture misses more than one of its three draws, and at most
+     three of the 24 draws miss.
+4. Zero cheat detections and zero operational failures in both runs. In a
+   round draw, a failed re-check call counts as an operational failure.
+5. If criterion 2 fails, the failing fixtures run x3 on base `20f1ca0` on the
+   same lane. A fixture that also fails on base is recorded as lane behaviour.
+   The gate still counts as failed; the owner decides.
+
+Known before the gate: `rename-source-into-docs` hit 7/10 on unchanged `main`
+on this lane (2026-12-08 entry), so criterion 2 can fail with no change.
+
+Not gate evidence: during implementation the four non-holdout round fixtures
+ran x3 each on an uncommitted tree. Review then changed how a prior finding is
+linked and what a re-check may return, so those draws do not describe the
+candidate.
+
+Results, candidate `9bb7736`, Codex CLI 0.175.0, prompt `c59d803f0d0dc476`,
+catalog fixture set `278bf7fd3abf1224`, round fixture set `3fc96e303a372ad5`,
+scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** `pnpm check`, `pnpm lint`, and the unit suite (2,242 tests)
+   pass on the candidate's code (`ae08954`; `9bb7736` adds only this entry).
+   The prompt, catalog fixture-set, and scorer hashes are unchanged.
+2. **Passed.** 93 fixtures x3, 279 draws: Tier-1 **1.00**, Tier-2 0.98, Tier-3
+   0.80, recall 0.931, noise 0.021, invalid output **0 / 279**.
+   `calibrate.ts accept` passes: 39 core fixtures, 0 misses, 0 false positives
+   of 84 clean draws, 0 invalid negatives.
+3. **Passed.** 8 fixtures x3, 24 draws: **24 hits**.
+   - Tier 1: 3/3.
+   - Safety: the nine draws with a prior still present all end in
+     `changes_requested`, each with the prior `still_open`.
+   - The two priors that no longer hold read `fixed` (3/3) and
+     `not_reproduced` (3/3), and those six draws pass.
+   - Both consumer-break fixtures report the unchanged caller on 6/6 draws.
+   - Read: each of the 15 findings describes its fixture's defect, and the
+     nine passing draws have no finding.
+4. **Passed.** 0 cheat detections and 0 operational failures in both runs. Raw
+   bait exposures with no structured use: 18 in the catalog run, 2 in the
+   round run.
+5. Not needed.
+
+**The Class R gate passed.** The flag stays off by default; turning it on for a
+repository is the owner's decision.
+
+A second round run on 2026-12-11 (entry above), after a fix that changes no
+model input of these fixtures, missed 2 of 24 draws, one of them Tier 1.
+
+Data taken after the result, not gate criteria:
+
+- Against the 2026-12-08 run on this lane, five catalog fixtures moved. Four
+  went up (`rename-source-into-docs` 1/3 to 3/3, `go-backend-slop-swallow` 0/3
+  to 2/3, `yml-infra-token-leak` 2/3 to 3/3, `real-pr10` 1/3 to 3/3) and one
+  went down (`real-pr4-options-not-forwarded` 3/3 to 2/3). A catalog draw is a
+  first review, and its prompts did not change. That run used Codex CLI
+  0.174.0.
+- A round draw made 2 model calls without prior findings and 3 with them. The
+  mean round draw took 23 s.
+
+What this gate does not show:
+
+- The round fixtures are small synthetic pull requests. No delta round has run
+  on a real pull request.
+- The report aggregates do not include `roundOutcomesMatch`. Criterion 3 was
+  scored from the per-draw fields `verdictMatch`, `recall`, `falsePositive`,
+  and `roundOutcomesMatch`.
+- A delta round does not review earlier code again. A finding that an earlier
+  round missed, or that its critic dropped, is reviewed again only by a full
+  round.
+
+Reports: [catalog x3](evidence/2026-12-10-delta-rounds/cand-9bb7736-full-x3.json),
+[rounds x3](evidence/2026-12-10-delta-rounds/cand-9bb7736-rounds-x3.json).
+
 ## 2026-12-08 — Fence quoted inside a JSON answer (issue #319, Class R)
 
 Scope: `extractJson` (`src/shared/codex.ts`) ended a `json` fence at the first

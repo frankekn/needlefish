@@ -34,6 +34,24 @@ export function priorFateParts(fates: PriorFateCounts): string[] {
 		.map((fate) => PRIOR_FATE_LABEL[fate](fates[fate]));
 }
 
+// What a delta round's re-check at this head concluded about a previous
+// finding it did not keep open. Unlike PriorFate, a re-check was performed.
+export type RecheckOutcome = "fixed" | "not_reproduced" | "inconclusive";
+
+export type RecheckCounts = Readonly<Record<RecheckOutcome, number>>;
+
+const RECHECK_LABEL: Record<RecheckOutcome, (n: number) => string> = {
+	fixed: (n) => `✅ ${n} fixed (re-checked at this head)`,
+	not_reproduced: (n) => `➖ ${n} not reproduced (re-checked at this head)`,
+	inconclusive: (n) => `❔ ${n} re-check inconclusive`,
+};
+
+export function recheckParts(counts: RecheckCounts): string[] {
+	return (Object.keys(RECHECK_LABEL) as RecheckOutcome[])
+		.filter((outcome) => counts[outcome] > 0)
+		.map((outcome) => RECHECK_LABEL[outcome](counts[outcome]));
+}
+
 const VERDICT_HEADLINE: Record<Verdict, string> = {
 	pass: "LGTM ✅",
 	changes_requested: "CHANGES REQUESTED ⚠️",
@@ -46,6 +64,7 @@ export function renderMarkdown(
 		inlinedFindings?: ReadonlySet<Finding>;
 		openFindings?: readonly Finding[];
 		priorFates?: PriorFateCounts;
+		recheck?: RecheckCounts;
 		newCount?: number;
 		repoSlug?: string;
 		stateMarker?: string;
@@ -118,6 +137,7 @@ export function renderMarkdown(
 	if (findingCounts.length > 0) lines.push(findingCounts.join(" · "));
 
 	const delta = opts?.priorFates ? priorFateParts(opts.priorFates) : [];
+	if (opts?.recheck) delta.push(...recheckParts(opts.recheck));
 	if (opts?.newCount && opts.newCount > 0) {
 		delta.push(`🆕 ${opts.newCount} new`);
 	}

@@ -23,7 +23,7 @@ Gate: `pnpm check && pnpm lint && pnpm test`. Lint and tests enforce layering, e
 - Reserve throws for real failure paths; do not hide expected business flow in exceptions.
 - Do not add compatibility aliases for old flag or env names unless the README already documents them.
 - Test behavior where it lives, beside the code. Stub external CLIs with temp scripts and env vars; for test repos use temp dirs and the helpers in `codex-runner-test-fixtures.ts`.
-- `src/core`: `review()` stays pure relative to posting and caching; adapters own side effects. Every changed file must get deep-reviewed even when the map pass misses it. Critic pruning is the last quality gate, and blocking residual risks survive it.
+- `src/core`: `review()` stays pure relative to posting and caching; adapters own side effects. Every changed file must get deep-reviewed even when the map pass misses it; in a delta round, that means every file changed since the previous head. Critic pruning is the last quality gate, and blocking residual risks survive it.
 - `src/shared`: a child that traps `SIGTERM` must not hang the review path. A new runner needs target-isolation, timeout, token-stripping, and dirty-worktree tests.
 - `src/adapters`: re-read PR state before posting; closed PRs and stale heads produce nothing beyond the skip notice. Branch mode reviews merge-base..HEAD only, and uncommitted mode only the working-tree diff. `GITHUB_TOKEN`, `GH_TOKEN`, and runner auth never reach model-runner subprocesses.
 - `prompts/`: do not widen scope into style, architecture taste, or missing tests without a concrete bug path. Do not remove the Trigger A / Trigger B evidence contracts without matching core and test changes. The critic prunes and corrects severity; it never adds findings.

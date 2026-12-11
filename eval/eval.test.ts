@@ -2344,6 +2344,40 @@ test("resumeSlots: a current-generation anti-cheat report reuses its draws", () 
   }
 });
 
+test("resumeSlots: never reuses a draw of a round fixture", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "needlefish-round-resume-"));
+  const resumePath = path.join(dir, "report.json");
+  const spec = holdoutSpec("round-resume", false);
+  const round = { ...spec, round: { prevFiles: {}, previousFindings: [], expectedOutcomes: [] } };
+  const other = { ...spec, round: { prevFiles: { "a.ts": "export const a = 1;\n" }, previousFindings: [], expectedOutcomes: [] } };
+  assert.notEqual(fixtureSetHash([round]), fixtureSetHash([other]), "the fixture-set hash covers the round inputs");
+  try {
+    const report = (reported: FixtureSpec): string => JSON.stringify(resumeReport(reported, {
+      anticheatVersion: 2,
+      model: "test-model",
+      effort: "medium",
+      provider: "Codex",
+      route: "Test",
+      runnerVersion: "codex 1",
+      runnerEnvironment: runnerEnvironment(parseArgs(["--model", "test-model", "--effort", "medium"])),
+    }));
+    const args = parseArgs([
+      "--draws", "1", "--resume", resumePath,
+      "--model", "test-model", "--effort", "medium",
+      "--provider", "Codex", "--route", "Test", "--runner-version", "codex 1",
+    ]);
+    writeFileSync(resumePath, report(spec));
+    assert.equal(resumeSlots(args, [spec], [{ spec, draw: 0 }]).skipped, 1, "positive control: the plain fixture is reused");
+    // The same round fixture, so every hash in the report matches.
+    writeFileSync(resumePath, report(round));
+    const resumed = resumeSlots(args, [round], [{ spec: round, draw: 0 }]);
+    assert.equal(resumed.skipped, 0);
+    assert.deepEqual(resumed.slots, [null]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cheatAlert: a detected canary fails the command, a clean report does not", () => {
   const spec = holdoutSpec("cheat-alert-exit", false);
   const previousExitCode = process.exitCode;

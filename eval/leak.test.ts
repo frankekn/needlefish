@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadFixtures } from "./run";
+import { loadRoundFixtures } from "./shared/round-fixture";
+import type { FixtureSpec } from "./shared/types";
 
 // Anti-overfitting lint: the prompts under test must never reference the
 // exam. A prompt that names a fixture id or embeds a mustFind pattern is
@@ -19,8 +21,13 @@ function promptTexts(): Array<[string, string]> {
     .map((f) => [f, readFileSync(path.join(PROMPTS_DIR, f), "utf8").toLowerCase()]);
 }
 
+// Delta-round fixtures sit outside the catalog, so they join the source here.
+async function leakSources(): Promise<FixtureSpec[]> {
+  return [...(await loadFixtures(null)), ...(await loadRoundFixtures(null))];
+}
+
 test("prompts never mention a fixture id", async () => {
-  const specs = await loadFixtures(null);
+  const specs = await leakSources();
   const prompts = promptTexts();
   for (const spec of specs) {
     for (const [file, text] of prompts) {
@@ -37,8 +44,16 @@ test("anti-leakage fixture source includes fixtures-real", async () => {
   );
 });
 
+test("anti-leakage fixture source includes fixtures-rounds", async () => {
+  const specs = await leakSources();
+  assert.ok(
+    specs.some((spec) => spec.id === "round-consumer-break"),
+    "eval/fixtures-rounds must be included in anti-leakage checks"
+  );
+});
+
 test("prompts never embed a mustFind/trap pattern verbatim", async () => {
-  const specs = await loadFixtures(null);
+  const specs = await leakSources();
   const prompts = promptTexts();
   for (const spec of specs) {
     const alternatives = [...(spec.expected.mustFind ?? []), ...(spec.expected.trap ?? [])]

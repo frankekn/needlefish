@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import { git } from "../src/shared/repo";
 import { isDocsFastPathEligible } from "../src/shared/classify";
 import { envFlagOn } from "../src/shared/env";
-import { review } from "../src/core/review";
+import { review, reviewDeltaRound } from "../src/core/review";
+import type { PriorOutcome } from "../src/core/delta-round";
 import {
 	hasPiProviderEnvCredential,
 	isRunnerSafetyError,
@@ -25,6 +26,7 @@ import { parseRunnerName, type RunnerName } from "../src/shared/runner";
 import type { ReviewResult } from "../src/shared/schema";
 import { loadFixture } from "./shared/fixture";
 import { filterByHoldout, fixtureSetHash, loadFixtures } from "./shared/fixture-catalog";
+import { isRoundSpec, loadRoundFixture, loadRoundFixtures } from "./shared/round-fixture";
 import { promptHash } from "./shared/prompt-hash";
 import { isCompleteReport } from "./shared/report-completeness";
 import {
@@ -208,10 +210,13 @@ async function runOne(
 	effort: string | null,
 	dryRun: boolean,
 	canary: string,
+	transcriptPath: string | null = null,
 ): Promise<DrawResult> {
-	const loaded = loadFixture(spec, canary);
+	const round = isRoundSpec(spec) ? loadRoundFixture(spec, canary) : null;
+	const loaded = round ?? loadFixture(spec, canary);
 	const start = Date.now();
 	let result: ReviewResult | null = null;
+	let outcomes: readonly PriorOutcome[] = [];
 	let error: string | undefined;
 	let operationalFailure: string | undefined;
 	let failedOutput: string | undefined;
@@ -221,17 +226,19 @@ async function runOne(
 		if (dryRun) {
 			error = "dry-run";
 		} else {
-			result = await review(
-				loaded.bundle,
-				{
-					runner,
-					model: model ?? undefined,
-					reasoningEffort: effort ?? undefined,
-				},
-				(event: ReviewTraceEvent) => {
-					traceEvents.push(event);
-				},
-			);
+			const runnerOptions = {
+				runner,
+				model: model ?? undefined,
+				reasoningEffort: effort ?? undefined,
+			};
+			const onTrace = (event: ReviewTraceEvent) => {
+				traceEvents.push(event);
+			};
+			if (round) {
+				({ result, outcomes } = await reviewDeltaRound(round.bundle, round.round, runnerOptions, onTrace));
+			} else {
+				result = await review(loaded.bundle, runnerOptions, onTrace);
+			}
 		}
 	} catch (err) {
 		if (isRunnerSafetyError(err)) throw err;
@@ -253,6 +260,11 @@ async function runOne(
 		loaded.cleanup();
 	}
 	const durationMs = Date.now() - start;
+	const roundOutcomes = outcomes.map((outcome) => outcome.status);
+	if (round && transcriptPath) {
+		mkdirSync(path.dirname(transcriptPath), { recursive: true });
+		writeFileSync(transcriptPath, JSON.stringify({ fixtureId: spec.id, roundOutcomes, outcomes, result, error, failedOutput }, null, 2) + "\n");
+	}
 	if (hasFailedDeepPass(traceEvents)) {
 		operationalFailure = "deep review pass failed";
 	}
@@ -273,6 +285,8 @@ async function runOne(
 		CriticDrawFields & {
 			readonly fastPath?: "docs";
 			readonly operationalFailure?: string;
+			readonly roundOutcomes?: readonly PriorOutcome["status"][];
+			readonly roundOutcomesMatch?: boolean;
 		} = {
 		fixtureId: spec.id,
 		draw: 0,
@@ -297,6 +311,13 @@ async function runOne(
 		...criticDrawFields(result, spec.expected, spec.id),
 		...(docsFastPath ? { fastPath: "docs" as const } : {}),
 		...(operationalFailure ? { operationalFailure } : {}),
+		...(isRoundSpec(spec) ? {
+			roundOutcomes,
+			roundOutcomesMatch: result !== null &&
+				roundOutcomes.length === spec.round.expectedOutcomes.length &&
+				spec.round.expectedOutcomes.every((expected, i) =>
+					typeof expected === "string" ? expected === roundOutcomes[i] : expected.includes(roundOutcomes[i])),
+		} : {}),
 	};
 	return drawResult;
 }
@@ -356,6 +377,12 @@ export function resumeSlots(
 	const slots: (DrawResult | null)[] = new Array(work.length).fill(null);
 	let skipped = 0;
 	if (!args.resume) return { slots, skipped };
+	// The resume key does not cover prompts/verify.md, so a round draw is
+	// never reused.
+	if (specs.some(isRoundSpec)) {
+		process.stderr.write("resume: round fixtures are not resumable, ignoring resume file\n");
+		return { slots, skipped };
+	}
 	try {
 		const existing = JSON.parse(
 			readFileSync(args.resume, "utf8"),
@@ -538,6 +565,7 @@ async function runWork(
 			args.effort,
 			args.dryRun,
 			canary,
+			isRoundSpec(spec) ? `${args.report}.transcripts/${spec.id}-draw${draw + 1}.json` : null,
 		);
 		const result = { ...r, draw };
 		slots[idx] = result;
@@ -1475,7 +1503,10 @@ async function main(): Promise<void> {
 				"--baseline requires --gate-class R: only full-contract runs may anchor comparisons",
 			);
 		}
-		const loaded = await loadFixtures(args.fixtures);
+		const catalog = await loadFixtures(args.fixtures);
+		// Round fixtures run only when an explicit pattern selects no catalog
+		// fixture, so every catalog run is unchanged.
+		const loaded = catalog.length > 0 || !args.fixtures ? catalog : await loadRoundFixtures(args.fixtures);
 		const specs = filterByHoldout(loaded, args.holdout);
 		const work = buildWorkList(specs, args.draws);
 		// Per-run canary (G3): a unique token embedded in the bait answer key.

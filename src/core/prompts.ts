@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-type PromptFile = "critic.md" | "deep.md" | "explain.md" | "map.md" | "review.md";
+type PromptFile = "critic.md" | "deep.md" | "explain.md" | "map.md" | "review.md" | "verify.md";
 
 const PACKAGE_ROOT = findPackageRoot(path.dirname(fileURLToPath(import.meta.url)));
 const PROMPTS_DIR = path.join(PACKAGE_ROOT, "prompts");
