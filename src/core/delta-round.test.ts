@@ -967,22 +967,28 @@ for (const [settledBy, reEmitted, plan, verdict, overruled] of [
 	}
 }
 
-test("a prior at a path git does not list for the pull request is unanchored, though the re-check answers at that path and line", async (t) => {
-	// A model can write ./src/page.ts for src/page.ts. Here the delta changed src/page.ts, which a comparison of path text does not see.
-	const dotted = finding({ file: "./src/page.ts" });
-	const s = setup(t, {
-		review: reviewOut(),
-		verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: dotted }]),
-		critic: reviewOut([dotted]),
-	}, PAGE_IN_DELTA);
+// git lists neither path for the pull request, so nothing shows that the prior's file is unchanged.
+for (const [name, file, delta] of [
+	// A model can write ./src/page.ts for src/page.ts, and a comparison of path text does not see that the delta changed it.
+	["written as ./src/page.ts, where the delta changed src/page.ts,", "./src/page.ts", PAGE_IN_DELTA],
+	["outside the pull request's changed paths, which the delta did not touch,", "src/outside.ts", {}],
+] as const) {
+	test("a prior at a path " + name + " is unanchored, though the re-check answers at that path and line", async (t) => {
+		const there = finding({ file });
+		const s = setup(t, {
+			review: reviewOut(),
+			verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: there }]),
+			critic: reviewOut([there]),
+		}, delta);
 
-	const { result, outcomes } = await s.run([prior(dotted)]);
+		const { result, outcomes } = await s.run([prior(there)]);
 
-	assert.equal(result.verdict, "changes_requested");
-	const [outcome] = outcomes;
-	assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0]);
-	assert.equal(outcome.unanchored, true);
-});
+		assert.equal(result.verdict, "changes_requested");
+		const [outcome] = outcomes;
+		assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0]);
+		assert.equal(outcome.unanchored, true);
+	});
+}
 
 for (const [name, reviewSeverity, kept] of [
 	["an equally severe", "P1", "P1"],
