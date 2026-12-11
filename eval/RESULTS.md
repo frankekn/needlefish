@@ -13,6 +13,102 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-12 — Delta rounds: a cleared prior must cite code (issue #324, Class R)
+
+Scope: what the re-check must return before a prior finding counts as `fixed`
+or `not_reproduced`. Any non-empty `evidence` text is enough today, so
+`"evidence": "fixed"` or `"evidence": "missing.ts:99999"` clears a P0-P2
+prior, and a clean delta then passes. The change is in `parseVerification`
+(`src/core/delta-round.ts`), with a line count read from git objects
+(`src/shared/repo.ts`).
+
+The rule: a `fixed` or `not_reproduced` answer is admitted only when its
+`evidence` cites at least one `path:line` where `path` is a regular file in
+the head commit's tree, matched byte for byte, and `line` is from 1 to that
+file's line count. Any other answer is an invalid entry, which takes the path
+that exists today: the prior reads `inconclusive`, a P0-P2 prior gets a
+blocking residual risk (`needs_human`), and the next round is a full review.
+The rule applies to priors of every severity. `still_present` answers do not
+change. No prompt or scorer file changes; `prompts/verify.md` already shows
+`file:line at HEAD` as the form of `evidence`.
+
+This is option 1 of the issue. Option 2 (the cited path must also be the
+prior's file or a file changed since the previous head) is not taken: a
+correct `not_reproduced` answer can cite an unchanged caller, and the issue's
+acceptance criteria ask for option 1.
+
+Classified **R**: the rule changes what model output is admitted.
+
+Known limits, stated before the draws:
+
+- The rule checks that the cited line exists, not that it supports the
+  answer. An answer that cites any line of any file at head still clears the
+  prior. The rule removes only answers that point at no code.
+- A fix that deletes the prior's file leaves no line of that file to cite.
+  Such an answer is admitted only when it cites a line of another file.
+- A path in another form is not a cite: a path with whitespace, `./a.ts` or
+  `b/a.ts` for `a.ts`, an absolute path, a symbolic link, or `a.ts line 3`.
+  Such an answer costs a human check. It never clears a prior.
+- The prompt names `file:line` in the instruction for `fixed`. For
+  `not_reproduced` only the output shape shows it.
+
+Measured before this entry, no model call:
+
+- The 96 recorded round draws of the four runs below hold 24 `fixed` or
+  `not_reproduced` answers (12 and 12). A prototype of the rule admits all
+  24, and each of the 24 `evidence` strings starts with a cite the rule
+  admits. Four distinct cites occur.
+- Replay method check (`evidence/2026-12-11-delta-prior-credit/replay.mjs`): on
+  base `58bc29c` all 96 draws replay with no error and give 96 hits. The 72
+  earlier draws give what the entry below records for its candidate, and the
+  24 draws of that entry's own run give what was recorded.
+
+New fixture, committed before this entry (`c85e3f8`):
+`round-prior-fixed-elsewhere`. The prior is a P1 at a comparison; the change
+fixes the constant's definition in another file and leaves the reported file
+untouched. The expected result is `pass` with the prior `fixed`. It is not a
+holdout: it is drawn on base first. The round fixture-set hash changes with
+it; the eight earlier fixtures are byte-identical to `58bc29c`.
+
+What no draw can show: on these fixtures the lane cites code in every recorded
+answer, so new draws can show that the rule does not reject correct answers,
+not that it rejects wrong ones. The unit tests show the second.
+`parseVerification` runs only in a delta round, so the catalog gate is not run
+again; this is the same scope decision as in the three entries below, and the
+owner can ask for the run.
+
+Criteria, written before any draw and before the rule's code exists:
+
+1. Deterministic: `pnpm check`, `pnpm lint`, and the unit suite pass,
+   including the new tests for the rule, each of which fails without its part
+   of the change. One test shows a round with a P0-P2 prior and a `fixed`
+   answer that cites no existing `path:line` ending in `needs_human`. The
+   prompt hash and the scorer hash stay what the entry below records.
+2. Replay, no model call, through the eval harness with a stub in place of
+   the model CLI: on the candidate, each of the 96 recorded draws keeps its
+   verdict and its outcomes as replayed on base.
+3. Fixture validity, before any candidate draw: `round-prior-fixed-elsewhere`
+   x3 on base (`main` plus the fixture) on the production lane. All three
+   must be hits. If one is not, the fixture cannot measure the rule: the data
+   is recorded and the owner decides before any candidate draw.
+4. Round gate: the nine fixtures in `eval/fixtures-rounds` x3 on the
+   production lane, 27 new draws, judged by criterion 3 of the 2026-12-10
+   entry with its quality limit unchanged (no fixture misses more than one of
+   its three draws, at most three misses in total). In addition, every
+   `fixed` and `not_reproduced` answer of the 27 draws is read with what the
+   rule did to it:
+   - An answer the rule rejects although its `evidence` names a line of a
+     file at head fails the gate. The rule then misreads correct output.
+   - An answer the rule rejects because its `evidence` names no such line is
+     the rule at work. The draw counts as a miss under the quality limit and
+     is reported.
+5. Zero cheat detections and zero operational failures in the runs of
+   criteria 3 and 4.
+
+Known weakness, stated before the draws: 27 draws on nine small fixtures
+cannot bound how often a real re-check answers without a cite. No delta round
+has run on a real pull request.
+
 ## 2026-12-11 — Delta rounds: a duplicate on another line, and an unanchored prior (issue #330, Class R)
 
 Scope: the two gaps that the next entry's gate and review left open. Both
