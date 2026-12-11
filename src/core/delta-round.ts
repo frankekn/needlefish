@@ -305,9 +305,11 @@ export function settlePriors(
 	// what changed, so it is unanchored. In an unchanged file the prior's defect
 	// is where the state recorded it, so the finding must be at that file,
 	// category, and first line, and a chain of anchored rounds cannot move away
-	// from that line. Known limit: a re-check answer that names another defect
+	// from that line. Known limits: a re-check answer that names another defect
 	// of the prior's category on the prior's first line, in an unchanged file,
-	// is still carried in the prior's place.
+	// is still carried in the prior's place. And git lists a symlink as
+	// unchanged when only its target changed, so a prior recorded at the link's
+	// path stays anchored then.
 	const anchored = (prior: PriorFinding, finding: Finding): boolean =>
 		// shortcut: any change to the prior's file unanchors it, also one far from its lines; map the lines through the delta's hunks when full rounds caused by this cost too much
 		untouchedFiles.has(prior.file) &&

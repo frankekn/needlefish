@@ -967,6 +967,22 @@ for (const [settledBy, reEmitted, plan, verdict, overruled] of [
 	}
 }
 
+test("a prior kept open by a finding that starts above the prior's first line and covers it is unanchored", async (t) => {
+	const wide = finding({ lineStart: 10, lineEnd: 12 });
+	const s = setup(t, {
+		review: reviewOut(),
+		verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: wide }]),
+		critic: reviewOut([wide]),
+	});
+
+	const { result, outcomes } = await s.run([prior({ ...wide, lineStart: 11 })]);
+
+	assert.equal(result.verdict, "changes_requested");
+	const [outcome] = outcomes;
+	assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0]);
+	assert.equal(outcome.unanchored, true);
+});
+
 // git lists neither path for the pull request, so nothing shows that the prior's file is unchanged.
 for (const [name, file, delta] of [
 	// A model can write ./src/page.ts for src/page.ts, and a comparison of path text does not see that the delta changed it.
