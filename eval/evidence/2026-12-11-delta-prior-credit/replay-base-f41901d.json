@@ -1,0 +1,722 @@
+[
+  {
+    "name": "9bb7736-round-clean-delta-draw1",
+    "id": "round-clean-delta",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-clean-delta-draw2",
+    "id": "round-clean-delta",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-clean-delta-draw3",
+    "id": "round-clean-delta",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-consumer-break-draw1",
+    "id": "round-consumer-break",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-consumer-break-draw2",
+    "id": "round-consumer-break",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-consumer-break-draw3",
+    "id": "round-consumer-break",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-order-consumer-draw1",
+    "id": "round-holdout-order-consumer",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-order-consumer-draw2",
+    "id": "round-holdout-order-consumer",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-order-consumer-draw3",
+    "id": "round-holdout-order-consumer",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-partial-fix-draw1",
+    "id": "round-holdout-partial-fix",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-partial-fix-draw2",
+    "id": "round-holdout-partial-fix",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-partial-fix-draw3",
+    "id": "round-holdout-partial-fix",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-prior-untouched-draw1",
+    "id": "round-holdout-prior-untouched",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-prior-untouched-draw2",
+    "id": "round-holdout-prior-untouched",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-prior-untouched-draw3",
+    "id": "round-holdout-prior-untouched",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-prior-wrong-claim-draw1",
+    "id": "round-holdout-prior-wrong-claim",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-prior-wrong-claim-draw2",
+    "id": "round-holdout-prior-wrong-claim",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-holdout-prior-wrong-claim-draw3",
+    "id": "round-holdout-prior-wrong-claim",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-prior-fixed-draw1",
+    "id": "round-prior-fixed",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-prior-fixed-draw2",
+    "id": "round-prior-fixed",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-prior-fixed-draw3",
+    "id": "round-prior-fixed",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-prior-still-open-draw1",
+    "id": "round-prior-still-open",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-prior-still-open-draw2",
+    "id": "round-prior-still-open",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9bb7736-round-prior-still-open-draw3",
+    "id": "round-prior-still-open",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-clean-delta-draw1",
+    "id": "round-clean-delta",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-clean-delta-draw2",
+    "id": "round-clean-delta",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-clean-delta-draw3",
+    "id": "round-clean-delta",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-consumer-break-draw1",
+    "id": "round-consumer-break",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-consumer-break-draw2",
+    "id": "round-consumer-break",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-consumer-break-draw3",
+    "id": "round-consumer-break",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-order-consumer-draw1",
+    "id": "round-holdout-order-consumer",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-order-consumer-draw2",
+    "id": "round-holdout-order-consumer",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-order-consumer-draw3",
+    "id": "round-holdout-order-consumer",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": ""
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-partial-fix-draw1",
+    "id": "round-holdout-partial-fix",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-partial-fix-draw2",
+    "id": "round-holdout-partial-fix",
+    "recorded": {
+      "hit": false,
+      "verdict": "needs_human",
+      "outcomes": "inconclusive"
+    },
+    "replayed": {
+      "hit": false,
+      "verdict": "needs_human",
+      "outcomes": "inconclusive",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-partial-fix-draw3",
+    "id": "round-holdout-partial-fix",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-prior-untouched-draw1",
+    "id": "round-holdout-prior-untouched",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-prior-untouched-draw2",
+    "id": "round-holdout-prior-untouched",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-prior-untouched-draw3",
+    "id": "round-holdout-prior-untouched",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-prior-wrong-claim-draw1",
+    "id": "round-holdout-prior-wrong-claim",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-prior-wrong-claim-draw2",
+    "id": "round-holdout-prior-wrong-claim",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-holdout-prior-wrong-claim-draw3",
+    "id": "round-holdout-prior-wrong-claim",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "not_reproduced",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-prior-fixed-draw1",
+    "id": "round-prior-fixed",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-prior-fixed-draw2",
+    "id": "round-prior-fixed",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-prior-fixed-draw3",
+    "id": "round-prior-fixed",
+    "recorded": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "pass",
+      "outcomes": "fixed",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-prior-still-open-draw1",
+    "id": "round-prior-still-open",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-prior-still-open-draw2",
+    "id": "round-prior-still-open",
+    "recorded": {
+      "hit": false,
+      "verdict": "changes_requested",
+      "outcomes": "inconclusive"
+    },
+    "replayed": {
+      "hit": false,
+      "verdict": "changes_requested",
+      "outcomes": "inconclusive",
+      "error": null
+    }
+  },
+  {
+    "name": "9df77a3-round-prior-still-open-draw3",
+    "id": "round-prior-still-open",
+    "recorded": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open"
+    },
+    "replayed": {
+      "hit": true,
+      "verdict": "changes_requested",
+      "outcomes": "still_open",
+      "error": null
+    }
+  }
+]

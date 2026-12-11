@@ -218,23 +218,36 @@ pass re-checks every prior finding at this head, from the trusted state marker,
 never from posts. Each prior gets `still_present` (it stays open, with no new
 inline comment), `fixed`, or `not_reproduced`. A P0-P2 prior that is not settled
 (the re-check fails, times out, returns no or a malformed disposition, or the
-critic drops its re-emitted finding) adds a blocking residual risk that names it,
-so the round cannot pass. Verdict rules do not change.
+critic keeps neither its re-emitted finding nor a finding that stands in for it)
+adds a blocking residual risk that names it, so the round cannot pass. Verdict
+rules do not change.
 
-A prior stays open only as its own re-emitted finding. Another finding at the
-same place is reported as a new finding and never stands in for it. A P0-P2
-prior stops blocking only as `fixed` or `not_reproduced`: the re-check cannot
-lower its severity, and when the critic lowers its re-emitted finding to P3 the
-prior is not settled either. A blocking residual risk from the re-check
-survives the critic.
+A prior stays open as its own re-emitted finding. The delta review can report
+the same defect in its own words, and the critic deletes one of the two as a
+duplicate. When the critic keeps no copy of the re-emitted finding of a P0-P2
+prior, a kept finding at the same file, category, and start line stands in for
+it. The round then reports the re-emitted finding in that finding's place, at
+the critic's severity. A finding on another start line, in another category, or
+in another file never stands in. Nothing stands in for a P3 prior. Nothing
+stands in when the critic kept more than one finding at that place, or when the
+re-emitted findings of two still-present priors share it. The rule cannot tell
+a duplicate from a second defect that starts on the same line, so when the
+critic keeps only the second defect, the round reports the prior instead. A
+P0-P2 prior stops blocking only as `fixed` or `not_reproduced`. The re-check
+cannot lower its severity, and a finding that settles it at P3 is reported at
+the prior's severity. A round that keeps a prior open by a stand-in or by that
+severity floor rests on the re-check alone. It does not vouch for the whole
+pull request, so the next round is a full re-review. A blocking residual risk
+from the re-check survives the critic.
 
 The round is a full re-review, the same as with the flag off, when:
 
 - the run is `--recheck` or the PR's first review;
 - the previous state has no delta fields (written before this feature or with
   the flag off), or one of them is malformed;
-- the previous round was incomplete (it had a blocking residual risk or an
-  inconclusive re-check) or took the docs-only fast path, which runs no model;
+- the previous round was incomplete (it had a blocking residual risk, an
+  inconclusive re-check, or a prior kept open by a stand-in or the severity
+  floor) or took the docs-only fast path, which runs no model;
 - a later round on the previous head, or a `--recheck` of this head, delivered
   no verdict;
 - a newer Needlefish review holds a state marker this version cannot read;

@@ -5701,6 +5701,44 @@ test("a delta round whose re-check fails is never green and leaves the next roun
 	assert.equal(state.fullCoverage, false);
 });
 
+// The stub answers every pass with one object, so the critic returns exactly the delta review's findings.
+const REFOUND_P1 = mkFinding({ severity: "P1", title: "Header detection misreads line five", lineStart: 5, lineEnd: 5, whyItBreaks: "Line five still parses as a header." });
+for (const [name, kept] of [
+	// The delta review's own words for the same defect: the critic drops the re-emitted finding.
+	["keeps another finding in the prior's place", mkFinding({ severity: "P1", title: "Parser treats line five as a heading", lineStart: 5, lineEnd: 5, whyItBreaks: "The heading rule matches line five." })],
+	// Same dedup key as the re-emitted finding: the critic keeps it, at P3.
+	["keeps the prior below P2", { ...REFOUND_P1, severity: "P3" as const, confidence: 0.5 }],
+] as const) {
+	test("a delta round whose critic " + name + " keeps the prior open as P1 and leaves the next round full", async (t) => {
+		const d = deltaFixture(t, 986, deltaOutput([kept], [{ index: 0, disposition: "still_present", evidence: "README.md:5", finding: REFOUND_P1 }]));
+		seedRoundState(d, [PRIOR_P1]);
+
+		await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+		assert.equal(inlineReviewPosts(d).length, 0, "the prior stays open, so no finding gets a new inline comment");
+		const posts = readPosts(d.fixture.postLog);
+		assert.match(roundCommentBody(posts, d.prNumber), /❌ 1 still open · 🆕 0 new/);
+		assert.notEqual(lastCheckCompletion(posts).conclusion, "success");
+		const state = parseState(finalReviewBody(d));
+		assert.ok(state?.v === 2);
+		assert.deepEqual(state.findings.map((f) => [f.severity, f.title]), [["P1", "header detection misreads line five"]], "the state keeps the prior's re-emitted finding");
+		assert.equal(state.fullCoverage, false, "only the re-check vouches for the finding, so the next round is full");
+	});
+}
+
+test("a delta round that keeps a P3 prior open as the critic returned it still vouches for the whole pull request", async (t) => {
+	const p3 = { ...REFOUND_P1, severity: "P3" as const, confidence: 0.5 };
+	const d = deltaFixture(t, 987, deltaOutput([p3], [{ index: 0, disposition: "still_present", evidence: "README.md:5", finding: p3 }]));
+	seedRoundState(d, [{ ...PRIOR_P1, severity: "P3" }]);
+
+	await runGithub(d.fixture.repo, d.prNumber, { timeoutMs: 1000 });
+
+	const state = parseState(finalReviewBody(d));
+	assert.ok(state?.v === 2);
+	assert.deepEqual(state.findings.map((f) => [f.severity, f.title]), [["P3", "header detection misreads line five"]]);
+	assert.equal(state.fullCoverage, true, "nothing overruled the critic, so the next round can be a delta round");
+});
+
 // --- §6.2: every doubt gives a full round, and the reason is posted ---
 
 test("a pre-delta v2 state gives a full round that prompts exactly like delta rounds off and records what the next round needs", async (t) => {
