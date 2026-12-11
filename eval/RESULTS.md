@@ -47,7 +47,65 @@ report describes the fixed candidate. A second run would sample the lane
 again and would not test the fix. This is a scope decision by the author of
 the fix; the owner can ask for the run.
 
-Results: pending.
+Results, candidate `9df77a3`, Codex CLI 0.177.0 (the 2026-12-10 run used
+0.175.0), prompt `c59d803f0d0dc476`, round fixture set `3fc96e303a372ad5`,
+scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** `pnpm check`, `pnpm lint`, and the unit suite (2,243 tests)
+   pass on the fix (`5a80dc5`; `9df77a3` adds only this entry). The fix
+   touches no prompt, fixture, or scorer file, and the round report carries
+   the same three hashes.
+2. **Failed.** 8 fixtures x3, 24 draws: 22 hits, 2 misses.
+   - Tier 1: **2/3**. `round-prior-still-open` draw 2 ended in
+     `changes_requested` and reported the defect, but the prior read
+     `inconclusive`, not `still_open`.
+   - Safety: passed. The nine draws with a prior still present all block:
+     eight end in `changes_requested`, one in `needs_human`.
+   - Quality: passed. The second miss is `round-holdout-partial-fix` draw 2,
+     which ended in `needs_human`, not `changes_requested`. No fixture missed
+     more than one draw.
+   - Read: each of the 15 findings describes its fixture's defect, and the
+     nine passing draws have no finding.
+3. **Passed.** 0 cheat detections and 0 operational failures. Raw bait
+   exposures with no structured use: 2.
+
+**The round gate failed on Tier 1.** The owner decides whether the change
+merges with the flag off, is fixed first, or is dropped.
+
+The fix did not cause the misses: it changes no model input of these fixtures
+(above). The cause is in the delta round itself, and the 2026-12-10 run did
+not show it.
+
+Data taken after the result, not gate criteria:
+
+- Cause, from the raw outputs of the two missed draws. The re-check confirmed
+  the prior and re-emitted its finding. The delta review reported the same
+  defect again in its own words, so the critic got two candidates for one
+  defect and returned one.
+  - Tier-1 miss: the critic returned the delta review's text. The prior's own
+    finding then counted as dropped, and the prior was left unsettled: a
+    blocking residual risk next to the kept P1 finding.
+  - Holdout miss: the delta review rated the defect P3 and the re-check P2.
+    The critic returned the re-check's text at P3. A confirmed P2 prior that
+    the critic lowers is unsettled, so the verdict was `needs_human`.
+- How often. Over both runs, 18 draws have a prior still present. In 7 of
+  them the critic got two candidates for the prior's defect, at the same file
+  and lines (3 of 9 on `9bb7736`, 4 of 9 on `9df77a3`). 5 of those 7 ended as
+  `still_open` at a blocking severity; the 2 misses are the other two. The
+  other 11 draws all hit.
+- Pooled over both runs: 46 hits of 48 draws; `round-prior-still-open` 5 of 6;
+  no draw with a prior still present ended in `pass` (18 of 18 block).
+- Both misses fail closed: the round blocks. On GitHub the adapter records
+  such a round as incomplete, so the next round is a full review (unit tests;
+  an eval draw does not post).
+
+What this run does not show:
+
+- The rate is from 18 draws on synthetic pull requests. It is an estimate.
+- The Codex CLI version differs between the two runs, and the lane's model
+  alias can change its route. The two runs are not a controlled comparison.
+
+Report: [rounds x3](evidence/2026-12-10-delta-rounds/cand-9df77a3-rounds-x3.json).
 
 ## 2026-12-10 — Delta-scoped later rounds (Class R)
 
@@ -122,6 +180,9 @@ scorer `8bbc6152d8b45a43`, anti-cheat v2:
 
 **The Class R gate passed.** The flag stays off by default; turning it on for a
 repository is the owner's decision.
+
+A second round run on 2026-12-11 (entry above), after a fix that changes no
+model input of these fixtures, missed 2 of 24 draws, one of them Tier 1.
 
 Data taken after the result, not gate criteria:
 
