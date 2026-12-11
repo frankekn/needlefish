@@ -104,7 +104,8 @@ function isRegularBlob(entry: TreeEntry | null): entry is TreeEntry {
 
 // Lines of a regular file in <ref>'s tree, read from git objects. null: the
 // path is not a regular file there (missing, a directory, a symbolic link, a
-// submodule) or git failed. A last line without a newline counts.
+// submodule) or git failed, which includes a blob over runText's capture
+// limit. A last line without a newline counts.
 export function lineCountAt(cwd: string, ref: string, filePath: string): number | null {
   try {
     const entry = treeEntry(cwd, ref, filePath);
