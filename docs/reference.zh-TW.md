@@ -151,14 +151,21 @@ self-hosted workflow 只在 repository variable `NEEDLEFISH_DELTA_ROUNDS`
 finding；資料來自受信任的 state marker，絕不來自貼文。每個先前 finding
 得到 `still_present`（維持 open，不再發新的 inline comment）、`fixed` 或
 `not_reproduced`。P0-P2 的先前 finding 若未被處理（重新檢查失敗、逾時、
-沒有或格式錯誤的 disposition，或 critic 丟掉重新提出的 finding），會加入
-一個點名它的 blocking residual risk，因此該輪不會 pass。Verdict 規則不變。
+沒有或格式錯誤的 disposition，或 critic 既沒保留重新提出的 finding，也沒保留
+頂替它的 finding），會加入一個點名它的 blocking residual risk，因此該輪不會
+pass。Verdict 規則不變。
 
-先前的 finding 只會以它自己重新提出的 finding 維持 open。同一位置的另一個
-finding 會當成新 finding 回報，不會頂替它。P0-P2 的先前 finding 只有在
-`fixed` 或 `not_reproduced` 時才不再阻擋：重新檢查不能調降它的嚴重度，critic
-把重新提出的 finding 降到 P3 時，它同樣算未處理。重新檢查提出的 blocking
-residual risk 不會被 critic 移除。
+先前的 finding 以它自己重新提出的 finding 維持 open。delta review 可能用自己的
+措辭回報同一個缺陷，critic 會把兩者之一當成重複刪掉。critic 沒保留 P0-P2 先前
+finding 重新提出的 finding 時，同一檔案、同一類別、同一起始行上保留下來的
+finding 會頂替它。該輪在那個 finding 的位置回報重新提出的 finding，嚴重度用
+critic 的。其他起始行、其他類別或其他檔案的 finding 不會頂替它。P3 的先前
+finding 不會被頂替；兩個先前的 finding 位於同一檔案、同一類別、同一起始行時，
+兩者也都不會被頂替。這條規則分不出重複回報和從同一行開始的第二個缺陷，所以
+critic 只保留第二個缺陷時，該輪改為回報先前的 finding。P0-P2 的先前 finding
+只有在 `fixed` 或 `not_reproduced` 時才不再阻擋。重新檢查不能調降它的嚴重度，
+處理它的 finding 若在 P3，會以先前 finding 的嚴重度回報。重新檢查提出的
+blocking residual risk 不會被 critic 移除。
 
 以下任一情況，該輪就是完整重審，與旗標關閉時相同：
 
