@@ -98,6 +98,79 @@ two candidates that do not share a start line (1 of 27 draws with a prior
 still present so far). Criterion 3 shows what new draws do; the unit tests
 and the replay pin the rules.
 
+Results, candidate `63930da`, Codex CLI 0.177.1, prompt `c59d803f0d0dc476`,
+round fixture set `3fc96e303a372ad5`, scorer `8bbc6152d8b45a43`, anti-cheat v2:
+
+1. **Passed.** `pnpm check`, `pnpm lint`, and the unit suite (2,304 tests)
+   pass on the candidate. Every part of the change is held by a test: 23
+   mutations of the changed lines each fail at least one. The new tests that
+   also pass on base pin behaviour that must not change. No prompt, fixture,
+   or scorer file changed, and the round report carries the same three
+   hashes.
+2. **Passed.** All 72 recorded draws replay on the candidate with no error,
+   and every draw keeps its verdict. One outcome differs from base, the one
+   named above: in `round-holdout-partial-fix` draw 3 of the `b72f942` run the
+   kept finding at lines 6-7 stands in for the re-emitted finding at lines
+   5-8, and the prior reads `still_open`.
+3. **Passed.** 8 fixtures x3, 24 new draws: **24 hits**.
+   - Tier 1: 3/3.
+   - Safety: the nine draws with a prior still present all end in
+     `changes_requested`, each with the prior `still_open`.
+   - Quality: no miss.
+   - The two priors that no longer hold read `fixed` (3/3) and
+     `not_reproduced` (3/3), and those six draws pass.
+   - Read: each of the 15 findings describes its fixture's defect, and the
+     nine passing draws have no finding.
+4. **Passed.** 0 cheat detections and 0 operational failures. Raw bait
+   exposures with no structured use: 3.
+
+**The gate passed.** The flag stays off by default. Turning it on is the
+owner's decision, and it needs a runner-bundle deploy.
+
+Data taken after the result, not gate criteria:
+
+- Rule 1 did not act in the new draws, and neither did the severity floor: no
+  outcome is marked as overruling the critic. The critic got two candidates
+  for the prior's defect in 2 of the 9 draws with a prior still present
+  (`round-holdout-partial-fix` draws 1 and 3). Both candidates start on line
+  6, and the critic kept the re-emitted finding. The evidence for rule 1 is
+  the unit tests and the replay of the one recorded draw.
+- Rule 2 marks 3 of the 9 still-open priors as unanchored: the three
+  `round-holdout-partial-fix` draws, where the changes edit the prior's file.
+  On a pull request the next round would be a full review. The other six
+  priors are in files the changes did not touch and are anchored.
+- The same 24 answers, replayed on base `69c53ad`, give the same 24 results.
+  The change moved no verdict and no outcome in this run.
+- Pooled over the four round runs: 36 draws have a prior still present, and
+  none ended in `pass`. In 10 of them the critic got two candidates for the
+  prior's defect; the two start on the same line in 8 and overlap in all 10.
+  In the 24 of those 36 draws where the changes did not touch the prior's
+  file, the re-check answered at the prior's file, category, and start line
+  in 24.
+
+What this run does not show:
+
+- No new draw exercised rule 1.
+- An eval draw does not post, so no draw reads the recorded coverage. Rule 2
+  is pinned by unit tests; the outcome marks above are read from the
+  transcripts.
+- Found in review, not changed, and the same on base: git lists a symlink as
+  unchanged when only its target changed, so a prior recorded at the link's
+  path stays anchored then.
+- A full round follows every still-open prior whose file the changes edited.
+  How often that happens on real pull requests is not measured.
+- The Codex CLI version differs across the four round runs (0.175.0, 0.177.0,
+  0.177.1, 0.177.1), and the lane's model alias can change its route. The
+  runs are not a controlled comparison.
+- No delta round has run on a real pull request.
+
+Reports: [rounds x3](evidence/2026-12-11-delta-prior-anchor/cand-63930da-rounds-x3.json);
+replay summaries of the 72 recorded draws on
+[base](evidence/2026-12-11-delta-prior-anchor/replay-base-69c53ad.json) and on
+the [candidate](evidence/2026-12-11-delta-prior-anchor/replay-cand-63930da.json),
+and of the 24 new draws on
+[base](evidence/2026-12-11-delta-prior-anchor/replay-new-draws-base-69c53ad.json).
+
 ## 2026-12-11 — Delta rounds: a prior the round reports again (issue #328, Class R)
 
 Scope: the cause of the two misses in the next entry. A prior is still present,
