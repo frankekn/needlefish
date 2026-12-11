@@ -123,6 +123,7 @@ function setup(t: TestContext, plan: Plan, delta: Partial<DeltaDiff> = {}, prOve
 		changedFiles: [
 			{ path: "a.ts", surface: "source" },
 			{ path: "b.ts", surface: "source" },
+			{ path: "src/page.ts", surface: "source" },
 		],
 		agentsMd: "(no AGENTS.md in this repo)",
 		prMeta: { number: 7, title: "PR", body: null, comments: [], reviews: [], checks: [] },
@@ -773,6 +774,8 @@ test("a prior the critic keeps only as the delta review's finding on overlapping
 for (const [name, reEmitted, status] of [
 	["starts on the line after the re-emitted finding ends does not stand in", finding({ lineStart: 5, lineEnd: 5 }), "inconclusive"],
 	["starts on the re-emitted finding's last line stands in", finding({ lineStart: 5, lineEnd: 6 }), "still_open"],
+	["ends on the re-emitted finding's first line stands in", finding({ lineStart: 7, lineEnd: 9 }), "still_open"],
+	["ends on the line before the re-emitted finding starts does not stand in", finding({ lineStart: 8, lineEnd: 9 }), "inconclusive"],
 ] as const) {
 	test("a kept finding that " + name + " for the prior", async (t) => {
 		const s = setup(t, {
@@ -786,7 +789,10 @@ for (const [name, reEmitted, status] of [
 		assert.equal(result.verdict, "changes_requested");
 		assert.deepEqual(outcomes.map((outcome) => outcome.status), [status]);
 		assert.deepEqual(result.findings.map((f) => f.title), [status === "still_open" ? reEmitted.title : INSIDE.title]);
-		assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks).map((risk) => risk.text), status === "still_open" ? [] : [SPAN_UNSETTLED]);
+		assert.deepEqual(
+			result.residualRisks.filter((risk) => risk.blocks).map((risk) => risk.text),
+			status === "still_open" ? [] : [SPAN_UNSETTLED.replace("page.ts:5", "page.ts:" + reEmitted.lineStart)],
+		);
 	});
 }
 
@@ -866,6 +872,30 @@ for (const [name, order] of [["first", [0, 1]], ["second", [1, 0]]] as const) {
 	});
 }
 
+// The other prior's re-emitted finding overlaps the first prior's, not the kept finding.
+for (const [name, other, keptToo, otherStatus] of [
+	["a P3 prior the critic dropped", { ...HIGH, severity: "P3", confidence: 0.5 }, [], "inconclusive"],
+	["a prior linked to its own finding", HIGH, [HIGH], "still_open"],
+] as const) {
+	test("the re-emitted finding of " + name + " on overlapping lines leaves the first prior without a stand-in", async (t) => {
+		const s = setup(t, {
+			review: reviewOut([INSIDE]),
+			verify: verifyOut([
+				{ index: 0, disposition: "still_present", evidence: "src/page.ts:5", finding: SPAN },
+				{ index: 1, disposition: "still_present", evidence: "src/page.ts:8", finding: other },
+			]),
+			critic: reviewOut([INSIDE, ...keptToo]),
+		});
+
+		const { result, outcomes } = await s.run([prior(SPAN), prior(other)]);
+
+		assert.equal(result.verdict, "changes_requested");
+		assert.deepEqual(result.findings.map((f) => f.title), [INSIDE.title, ...keptToo.map((f) => f.title)], "the kept findings stay as the critic returned them");
+		assert.deepEqual(outcomes.map((outcome) => outcome.status), ["inconclusive", otherStatus]);
+		assert.deepEqual(result.residualRisks.filter((risk) => risk.blocks).map((risk) => risk.text), [SPAN_UNSETTLED]);
+	});
+}
+
 test("a P3 prior gets no stand-in on overlapping lines either: the blocking finding the critic kept stays in its own words", async (t) => {
 	const p3 = { ...SPAN, severity: "P3" as const, confidence: 0.5 };
 	const s = setup(t, {
@@ -897,9 +927,9 @@ test("a prior the critic keeps at P3 as the delta review's finding on overlappin
 
 // --- a still-open prior is carried only at its own place ---
 
-// The re-check answers the prior at src/page.ts:10. Each place moves the prior
-// away from that answer, or adds the prior's file to the delta, which by
-// default changes only b.ts.
+// The re-check answers the prior at src/page.ts:10, a path of the pull request
+// that the delta, which by default changes only b.ts, did not touch. Each place
+// moves the prior away from that answer, or adds the prior's file to the delta.
 const PAGE_IN_DELTA: Partial<DeltaDiff> = {
 	changedFiles: [{ path: "b.ts", surface: "source" }, { path: "src/page.ts", surface: "source" }],
 };
@@ -911,11 +941,13 @@ for (const [settledBy, reEmitted, plan, verdict, overruled] of [
 	["its own re-emitted P3 finding", P3_AT_10, { review: reviewOut(), critic: reviewOut([P3_AT_10]) }, "pass", undefined],
 ] as const) {
 	for (const [where, place, delta, unanchored] of [
-		["at the prior's lines in a file the delta did not touch", {}, {}, undefined],
-		["inside the prior's lines, off its start line,", { lineStart: 9, lineEnd: 11 }, {}, undefined],
+		["on the prior's first line in a file the delta did not touch", {}, {}, undefined],
+		["on the prior's first line, short of its last line,", { lineEnd: 13 }, {}, undefined],
+		["inside the prior's lines, off its first line,", { lineStart: 9, lineEnd: 11 }, {}, true],
 		["on the line before the prior's", { lineStart: 11, lineEnd: 12 }, {}, true],
-		["in another file than the prior's", { file: "src/other.ts" }, {}, true],
-		["at the prior's lines in a file the delta changed", {}, PAGE_IN_DELTA, true],
+		["in another untouched file of the pull request than the prior's", { file: "a.ts" }, {}, true],
+		["on the prior's first line in another category", { category: "validation" }, {}, true],
+		["on the prior's first line in a file the delta changed", {}, PAGE_IN_DELTA, true],
 	] as const) {
 		test("a prior kept open by " + settledBy + " " + where + " is " + (unanchored ? "unanchored" : "anchored") + ", and the round reports what an anchored one does", async (t) => {
 			const s = setup(t, { ...plan, verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: reEmitted }]) }, delta);
@@ -934,6 +966,23 @@ for (const [settledBy, reEmitted, plan, verdict, overruled] of [
 		});
 	}
 }
+
+test("a prior at a path git does not list for the pull request is unanchored, though the re-check answers at that path and line", async (t) => {
+	// A model can write ./src/page.ts for src/page.ts. Here the delta changed src/page.ts, which a comparison of path text does not see.
+	const dotted = finding({ file: "./src/page.ts" });
+	const s = setup(t, {
+		review: reviewOut(),
+		verify: verifyOut([{ index: 0, disposition: "still_present", evidence: "src/page.ts:10", finding: dotted }]),
+		critic: reviewOut([dotted]),
+	}, PAGE_IN_DELTA);
+
+	const { result, outcomes } = await s.run([prior(dotted)]);
+
+	assert.equal(result.verdict, "changes_requested");
+	const [outcome] = outcomes;
+	assert.ok(outcome.status === "still_open" && outcome.finding === result.findings[0]);
+	assert.equal(outcome.unanchored, true);
+});
 
 for (const [name, reviewSeverity, kept] of [
 	["an equally severe", "P1", "P1"],

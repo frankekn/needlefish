@@ -2150,9 +2150,10 @@ export async function runGithub(
 		// prior (a P3 one included) out of the findings, and a round that overruled
 		// the critic to keep a prior open rests on the re-check alone. A round that
 		// keeps a prior open with an unanchored finding (not at the prior's place,
-		// or in a file changed since the previous head) records that finding in the
-		// prior's place, and the next delta round would re-check only it. None of
-		// these vouches for the whole pull request, so the round after it is full.
+		// or in a file that is not an unchanged path of the pull request) records
+		// that finding in the prior's place, and the next delta round would
+		// re-check only it. None of these vouches for the whole pull request, so
+		// the round after it is full.
 		const deltaState = deltaRounds
 			? {
 					fullCoverage: !result.docsOnlyFastPath &&

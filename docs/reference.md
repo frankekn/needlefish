@@ -240,11 +240,13 @@ prior instead. A P0-P2 prior stops blocking only as `fixed` or
 settles it at P3 is reported at the prior's severity. A round that keeps a prior
 open by a stand-in or by that severity floor rests on the re-check alone. A
 round that keeps a prior open with a finding that is not at the prior's place
-(in the prior's file, on lines that overlap the prior's), or after the prior's
-file changed since the previous head, cannot show that the finding is the
-prior's defect, and the next delta round would re-check only that finding.
-These rounds do not vouch for the whole pull request, so the next round is a
-full re-review. A blocking residual risk from the re-check survives the critic.
+(the prior's file, category, and start line) cannot show that the finding is
+the prior's defect, and the next delta round would re-check only that finding.
+The same holds when the prior's file is not one of the pull request's changed
+paths that are unchanged since the previous head, as git lists them: the
+prior's lines may have moved. These rounds do not vouch for the whole pull
+request, so the next round is a full re-review. A blocking residual risk from
+the re-check survives the critic.
 
 The round is a full re-review, the same as with the flag off, when:
 
@@ -255,8 +257,8 @@ The round is a full re-review, the same as with the flag off, when:
   inconclusive re-check, or a prior kept open by a stand-in or the severity
   floor) or took the docs-only fast path, which runs no model;
 - the previous round kept a prior open with a finding that is not at the
-  prior's place, or kept open a prior whose file changed since the head before
-  it;
+  prior's place, or kept open a prior whose file is not one of the pull
+  request's changed paths that were unchanged since the head before it;
 - a later round on the previous head, or a `--recheck` of this head, delivered
   no verdict;
 - a newer Needlefish review holds a state marker this version cannot read;

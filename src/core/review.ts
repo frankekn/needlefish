@@ -917,12 +917,13 @@ function settleRound(
 	const required = outcome?.ok
 		? outcome.value.review.residual_risks.filter((risk) => risk.blocks)
 		: [];
+	// A delta round's bundle is the delta's, so these are the paths changed since the previous head.
+	const delta = new Set(run.bundle.changedFiles.map((file) => file.path));
 	return settlePriors(
 		{ ...final, residual_risks: restoreRequiredResiduals(final.residual_risks, required) },
 		run.round.priors,
 		outcome,
-		// A delta round's bundle is the delta's, so these are the paths changed since the previous head.
-		new Set(run.bundle.changedFiles.map((file) => file.path)),
+		new Set(run.round.prChangedFiles.map((file) => file.path).filter((file) => !delta.has(file))),
 	);
 }
 

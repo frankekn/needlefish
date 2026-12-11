@@ -168,11 +168,12 @@ finding，嚴重度用 critic 的。其他類別、其他檔案或行範圍不�
 先前 finding 只有在 `fixed` 或 `not_reproduced` 時才不再阻擋。重新檢查不能
 調降它的嚴重度，處理它的 finding 若在 P3，會以先前 finding 的嚴重度回報。靠
 頂替或這個嚴重度下限讓先前 finding 維持 open 的那一輪，只有重新檢查為它背書。
-讓先前 finding 維持 open 的 finding 不在先前 finding 的位置（同一檔案、行範圍
-重疊），或先前 finding 的檔案在上一個 head 之後有變更時，該輪無法證明那個
-finding 就是先前的缺陷，而下一個 delta 輪只會重新檢查那個 finding。這些輪次都
-不能代表整個 pull request，因此下一輪是完整重審。重新檢查提出的 blocking
-residual risk 不會被 critic 移除。
+讓先前 finding 維持 open 的 finding 不在先前 finding 的位置（同一檔案、同一
+類別、同一起始行）時，該輪無法證明那個 finding 就是先前的缺陷，而下一個 delta
+輪只會重新檢查那個 finding。先前 finding 的檔案不是 git 列出的、pull request
+變更過且上一個 head 之後沒有再變更的路徑時也一樣：先前 finding 的行可能已經
+移動。這些輪次都不能代表整個 pull request，因此下一輪是完整重審。重新檢查
+提出的 blocking residual risk 不會被 critic 移除。
 
 以下任一情況，該輪就是完整重審，與旗標關閉時相同：
 
@@ -182,7 +183,8 @@ residual risk 不會被 critic 移除。
 - 上一輪不完整（有 blocking residual risk、重新檢查沒有結論，或靠頂替、嚴重度
   下限讓先前的 finding 維持 open），或走了不呼叫模型的 docs-only fast path；
 - 上一輪以不在先前 finding 位置的 finding 讓它維持 open，或維持 open 的先前
-  finding 所在檔案在該輪之前的 head 之後有變更；
+  finding 所在檔案不是 pull request 變更過、且該輪之前的 head 之後沒有再變更的
+  路徑；
 - 上一個 head 之後還有一輪，或這個 head 的 `--recheck`，沒有交付 verdict；
 - 較新的 Needlefish review 帶有這個版本讀不懂的 state marker；
 - merge base 改變；

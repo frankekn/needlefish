@@ -35,13 +35,14 @@ export interface DeltaDiff {
 // raised severity (floor). Only the re-check vouches for that finding, and a
 // re-check can answer a prior with another defect, so such a round does not
 // vouch for the whole pull request.
-// unanchored: the finding is not at the prior's place (the prior's file, on
-// lines that overlap the prior's), or the changes since the previous head
-// touched the prior's file, so its lines may have moved. The state records the
-// finding in the prior's place, and the next delta round re-checks only that
-// finding. If the finding is another defect, fixing it lets that round pass
-// while the prior's defect stays in code no round reviews again. So such a
-// round does not vouch for the whole pull request either.
+// unanchored: nothing shows that the finding is at the prior's place. It is in
+// another file or category or starts on another line, or the prior's file is
+// not a path of the pull request that is unchanged since the previous head, so
+// its lines may have moved. The state records the finding in the prior's
+// place, and the next delta round re-checks only that finding. If the finding
+// is another defect, fixing it lets that round pass while the prior's defect
+// stays in code no round reviews again. So such a round does not vouch for the
+// whole pull request either.
 export type PriorOutcome =
 	| { readonly status: "still_open"; readonly finding: Finding; readonly overruled?: true; readonly unanchored?: true }
 	| { readonly status: "fixed" | "not_reproduced" | "inconclusive" };
@@ -227,13 +228,14 @@ function restoredFrom(kept: Finding, candidate: Finding): boolean {
 // a credit never takes another prior's own finding. A P0-P2 prior leaves the
 // blocking set only as fixed or not_reproduced, so a finding that settles it at
 // P3 is reported at the prior's severity. Every unsettled P0-P2 prior becomes
-// a blocking residual risk. deltaFiles: the paths changed since the previous
-// head, which decide whether a still-open prior is anchored.
+// a blocking residual risk. untouchedFiles: the pull request's changed paths
+// that have not changed since the previous head, as git lists them. Only a
+// prior in one of them can be anchored.
 export function settlePriors(
 	final: RawReview,
 	priors: readonly PriorFinding[],
 	verification: VerificationOutcome | null,
-	deltaFiles: ReadonlySet<string>,
+	untouchedFiles: ReadonlySet<string>,
 ): SettledPriors {
 	const dispositions: ReadonlyMap<number, Disposition> = verification?.ok
 		? verification.value.dispositions
@@ -298,17 +300,20 @@ export function settlePriors(
 			settle(index, own, kept[0], { ...own, severity: kept[0].severity, confidence: kept[0].confidence });
 		}
 	}
-	// Category is not part of the place: what the next round must keep covered
-	// is the prior's code. Known limit: a re-check answer that names another
-	// defect on lines that overlap the prior's, in a file the delta did not
-	// touch, is still carried. A later fix of that defect edits the prior's
-	// lines, so the delta review of that round sees them.
+	// The file test is a positive one: a path that git did not list for this
+	// pull request (a model can write "./a.ts" for "a.ts") proves nothing about
+	// what changed, so it is unanchored. In an unchanged file the prior's defect
+	// is where the state recorded it, so the finding must be at that file,
+	// category, and first line, and a chain of anchored rounds cannot move away
+	// from that line. Known limit: a re-check answer that names another defect
+	// of the prior's category on the prior's first line, in an unchanged file,
+	// is still carried in the prior's place.
 	const anchored = (prior: PriorFinding, finding: Finding): boolean =>
 		// shortcut: any change to the prior's file unanchors it, also one far from its lines; map the lines through the delta's hunks when full rounds caused by this cost too much
-		!deltaFiles.has(prior.file) &&
+		untouchedFiles.has(prior.file) &&
 		finding.file === prior.file &&
-		finding.lineStart <= prior.lineEnd &&
-		prior.lineStart <= finding.lineEnd;
+		finding.category === prior.category &&
+		finding.lineStart === prior.lineStart;
 	const residuals = [...final.residual_risks];
 	const outcomes = priors.map((prior, index): PriorOutcome => {
 		const finding = linked.get(index);
