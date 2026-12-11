@@ -431,17 +431,18 @@ test("a path is looked up once for the whole re-check answer", () => {
 
 	parseVerification(
 		verifyOut([
-			{ index: 0, disposition: "fixed", evidence: "src/page.ts:99 src/page.ts:98 `src/page.ts:97`" },
-			{ index: 1, disposition: "not_reproduced", evidence: "src/page.ts:96" },
+			{ index: 0, disposition: "fixed", evidence: "src/page.ts:99 `src/page.ts:98` `src/page.ts:97` empty.ts:1 gone.ts:1" },
+			{ index: 1, disposition: "not_reproduced", evidence: "src/page.ts:96 empty.ts:2 gone.ts:2" },
 		]),
 		[prior(), prior(finding({ title: "Empty list crashes", lineStart: 30, lineEnd: 30 }))],
 		(file) => {
 			asked.push(file);
-			return file === "src/page.ts" ? PAGE_LINES : null;
+			return file === "src/page.ts" ? PAGE_LINES : file === "empty.ts" ? 0 : null;
 		},
 	);
 
-	assert.deepEqual(asked.sort(), ["`src/page.ts", "src/page.ts"]);
+	// A file with lines, an empty file, and two paths that are not files: each asked once.
+	assert.deepEqual(asked.sort(), ["`src/page.ts", "empty.ts", "gone.ts", "src/page.ts"]);
 });
 
 test("only the first 20 path:line runs of an answer are looked up", () => {
