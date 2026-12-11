@@ -20,13 +20,17 @@ and the delta review reports the same defect again, so the critic gets two
 candidates for one defect and returns one. `settlePriors`
 (`src/core/delta-round.ts`) left the prior unsettled when the critic returned
 the delta review's wording, and also when it returned the re-emitted finding
-at P3. The change is in `settlePriors` only:
+at P3. The change is in `settlePriors`, plus one condition where the GitHub
+adapter decides whether a round vouches for the whole pull request:
 
-1. Duplicate credit. A confirmed P0-P2 prior whose own re-emitted finding the
-   critic did not keep is credited with a kept finding at the same file,
-   category, and start line. The round reports the re-emitted finding in its
-   place, at the critic's severity, and the prior is `still_open`. Two priors
-   that share that place get no credit.
+1. Stand-in. A confirmed P0-P2 prior whose own re-emitted finding the critic
+   did not keep is settled by a kept finding at the same file, category, and
+   start line. The round reports the re-emitted finding in its place, at the
+   critic's severity, and the prior is `still_open`. Nothing stands in when
+   more than one kept finding is at that place, or when the re-emitted
+   findings of two still-present priors share it. The adapter records a round
+   with a stand-in as not vouching for the whole pull request, so the next
+   round is a full review.
 2. Severity floor. A finding that settles a P0-P2 prior is not reported below
    P2: a P3 from the critic becomes the prior's severity.
 
@@ -41,11 +45,13 @@ can carry another candidate's content.
 Known limit, accepted by the owner: rule 1 cannot tell a duplicate from a
 second, different defect on the same start line in the same category. When
 the critic keeps only that second defect, the round reports the prior and not
-the second defect.
+the second defect. The full review in the next round bounds that loss to one
+round.
 
-What no catalog draw can show: `settlePriors` runs only in a delta round. A
-catalog draw is a first review and returns before it (`settleRound`), so the
-2026-12-10 catalog report describes this candidate as well. The catalog gate
+What no catalog draw can show: `settlePriors` runs only in a delta round, and
+the adapter condition reads its outcomes. A catalog draw is a first review and
+returns before it (`settleRound`), so the 2026-12-10 catalog report describes
+this candidate as well. The catalog gate
 is not run again. This is the same scope decision as in the next entry; the
 owner can ask for the run.
 
@@ -69,6 +75,12 @@ Criteria, written before any draw or replay on the candidate:
    production lane, 24 new draws, judged by criterion 3 of the 2026-12-10
    entry (Tier 1, safety, quality, and a reading of every draw's findings).
 4. Zero cheat detections and zero operational failures in that run.
+
+Changed after review, before any model draw: rule 1 got the two conditions
+above (one kept finding at the place; the next round is full), in `0cb8a47`.
+The criteria did not change. The replay had run once on the first version
+(`34eaba3`: the 46 hits kept, the 2 misses became hits); it runs again on the
+final candidate.
 
 Known weakness, stated before the draws: the four holdout fixtures are no
 longer unseen for this change, because the cause was found by reading their
