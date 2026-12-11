@@ -149,7 +149,20 @@ function reEmittedFinding(raw: unknown, prior: PriorFinding): Finding {
 
 // shortcut: only the first MAX_CITES path:line runs of an answer are looked up, so a long answer cannot start a git process per word; raise it if a real answer cites its code later than that.
 const MAX_CITES = 20;
-const CITE_WRAPPING = /^[`'"([<*]+|[`'")\]>*]+$/g;
+const CITE_OPENING = "`'\"([<*";
+const CITE_CLOSING = "`'\")]>*";
+
+// The run without wrapping quotes, brackets, or emphasis marks. Two index
+// walks, not a regular expression: the answer is model output, and a pattern
+// that is not anchored at the start rescans a long run of these characters
+// from every position.
+function unwrapped(run: string): string {
+	let start = 0;
+	let end = run.length;
+	while (start < end && CITE_OPENING.includes(run[start])) start++;
+	while (end > start && CITE_CLOSING.includes(run[end - 1])) end--;
+	return run.slice(start, end);
+}
 
 // True when the evidence names a line that exists at head: a run of non-space
 // characters, a colon, and a line number, where the run is the path of a
@@ -163,7 +176,7 @@ function citesCode(evidence: string, lineCount: (file: string) => number | null)
 		if (!cite) continue;
 		if (++looked > MAX_CITES) return false;
 		const line = Number(cite[2]);
-		for (const file of new Set([cite[1], cite[1].replace(CITE_WRAPPING, "")])) {
+		for (const file of new Set([cite[1], unwrapped(cite[1])])) {
 			const count = file ? lineCount(file) : null;
 			if (count !== null && line >= 1 && line <= count) return true;
 		}
@@ -226,6 +239,17 @@ export function parseVerification(
 				isRecord(risk) && typeof risk.blocks !== "boolean" ? { ...risk, blocks: true } : risk)
 			: raw.residual_risks,
 	});
+	// One lookup per path for the whole answer: priors can name the same file,
+	// and every lookup starts git and can read a large file.
+	const counts = new Map<string, number | null>();
+	const countOnce = (file: string): number | null => {
+		let count = counts.get(file);
+		if (count === undefined) {
+			count = lineCount(file);
+			counts.set(file, count);
+		}
+		return count;
+	};
 	const dispositions = new Map<number, Disposition>();
 	for (const item of raw.dispositions) {
 		if (!isRecord(item)) continue;
@@ -235,7 +259,7 @@ export function parseVerification(
 			index,
 			dispositions.has(index)
 				? { status: "invalid", reason: "the re-check returned more than one disposition" }
-				: parseDisposition(item, priors[index], lineCount),
+				: parseDisposition(item, priors[index], countOnce),
 		);
 	}
 	const findings = [...dispositions.values()].flatMap((d) =>

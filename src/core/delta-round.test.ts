@@ -414,6 +414,36 @@ test("a cleared prior's evidence is read as path:line, as written or without wra
 	}
 });
 
+// The answer is model output. A pattern that rescans a run of wrapping marks
+// from every position takes minutes on these inputs.
+test("a long run of wrapping marks in an answer is read in linear time", () => {
+	const marks = "`".repeat(200_000);
+	const start = performance.now();
+
+	assert.equal(clears(`x${marks}y:1`), false);
+	assert.equal(clears(`${marks}src/page.ts:10${marks}`), true);
+
+	assert.ok(performance.now() - start < 5_000);
+});
+
+test("a path is looked up once for the whole re-check answer", () => {
+	const asked: string[] = [];
+
+	parseVerification(
+		verifyOut([
+			{ index: 0, disposition: "fixed", evidence: "src/page.ts:99 src/page.ts:98 `src/page.ts:97`" },
+			{ index: 1, disposition: "not_reproduced", evidence: "src/page.ts:96" },
+		]),
+		[prior(), prior(finding({ title: "Empty list crashes", lineStart: 30, lineEnd: 30 }))],
+		(file) => {
+			asked.push(file);
+			return file === "src/page.ts" ? PAGE_LINES : null;
+		},
+	);
+
+	assert.deepEqual(asked.sort(), ["`src/page.ts", "src/page.ts"]);
+});
+
 test("only the first 20 path:line runs of an answer are looked up", () => {
 	const noise = (count: number): string => Array.from({ length: count }, (_, i) => `gone${i}.ts:1`).join(" ");
 

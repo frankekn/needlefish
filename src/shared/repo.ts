@@ -111,7 +111,10 @@ export function lineCountAt(cwd: string, ref: string, filePath: string): number 
     const entry = treeEntry(cwd, ref, filePath);
     if (!isRegularBlob(entry)) return null;
     const text = git(["cat-file", "blob", entry.sha], cwd, { preserveOutput: true });
-    return text === "" ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+    // Counted in place: split("\n") allocates a string per line of a large file.
+    let lines = text === "" || text.endsWith("\n") ? 0 : 1;
+    for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) lines++;
+    return lines;
   } catch (err) {
     if (err instanceof Error) return null;
     throw err;

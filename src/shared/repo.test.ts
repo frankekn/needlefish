@@ -233,6 +233,8 @@ test("lineCountAt counts the lines of a regular file at a ref and of nothing els
     writeFileSync(join(work, "no-newline.txt"), "a\nb");
     writeFileSync(join(work, "blank-lines.txt"), "\n\n");
     writeFileSync(join(work, "empty.txt"), "");
+    writeFileSync(join(work, "crlf.txt"), "a\r\nb\r\n");
+    writeFileSync(join(work, "run.sh"), "#!/bin/sh\n", { mode: 0o755 });
     symlinkSync("src/three.ts", join(work, "link.ts"));
     commitAll(work, "files");
     const first = headSha(work);
@@ -245,6 +247,9 @@ test("lineCountAt counts the lines of a regular file at a ref and of nothing els
     assert.equal(lineCountAt(work, "HEAD", "no-newline.txt"), 2);
     assert.equal(lineCountAt(work, "HEAD", "blank-lines.txt"), 2);
     assert.equal(lineCountAt(work, "HEAD", "empty.txt"), 0);
+    assert.equal(lineCountAt(work, "HEAD", "crlf.txt"), 2);
+    assert.equal(gitText(["ls-tree", "HEAD", "--", "run.sh"], work).slice(0, 6), "100755");
+    assert.equal(lineCountAt(work, "HEAD", "run.sh"), 1);
     for (const notAFile of ["missing.ts", "src", "src/", "link.ts", "./src/three.ts", "../outside.ts", "/etc/hostname", "", "a\0b"]) {
       assert.equal(lineCountAt(work, "HEAD", notAFile), null, JSON.stringify(notAFile));
     }
