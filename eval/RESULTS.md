@@ -13,6 +13,42 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-11 — Delta rounds: duplicate re-check answers (Class R)
+
+Scope: a fix that review found after the 2026-12-10 gate (next entry). In
+candidate `9bb7736`, when the re-check answered two prior findings with the
+same finding, the critic got two copies. A critic that kept both settled both
+priors, and the second prior's own record left the state, so a later delta
+round could pass without a re-check of it. The fix deduplicates the re-emitted
+findings before the critic (`withVerification` in `src/core/review.ts`, one
+line). Classified **R**: on that input the critic is fed one candidate, not
+two.
+
+What no draw can show: the changed line runs only in a delta round with at
+least one prior finding, and it changes the critic's input only when two
+re-emitted findings share a dedup key. A catalog draw is a first review and
+returns before that line. Every round fixture has at most one prior finding.
+The fix therefore changes no model input of any fixture in either set. Two
+unit tests pin the behaviour, and both fail without the fix.
+
+Criteria, written before any draw on the fixed candidate:
+
+1. Deterministic: `pnpm check`, `pnpm lint`, and the unit suite pass,
+   including the two tests above. The prompt hash, both fixture-set hashes,
+   and the scorer hash stay what the 2026-12-10 entry records.
+2. Round gate: the eight fixtures in `eval/fixtures-rounds` x3 on the same
+   lane, 24 draws, judged by criterion 3 of the 2026-12-10 entry (Tier 1,
+   safety, quality, and a reading of every draw's findings).
+3. Zero cheat detections and zero operational failures in that run.
+
+Not run again: the catalog gate. Between `9bb7736` and the fixed candidate,
+the code that a first review runs is the same, so the 2026-12-10 catalog
+report describes the fixed candidate. A second run would sample the lane
+again and would not test the fix. This is a scope decision by the author of
+the fix; the owner can ask for the run.
+
+Results: pending.
+
 ## 2026-12-10 — Delta-scoped later rounds (Class R)
 
 Scope: with `NEEDLEFISH_DELTA_ROUNDS=1`, a later GitHub round reviews the
