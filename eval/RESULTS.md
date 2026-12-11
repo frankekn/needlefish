@@ -28,11 +28,14 @@ adapter decides whether a round vouches for the whole pull request:
    start line. The round reports the re-emitted finding in its place, at the
    critic's severity, and the prior is `still_open`. Nothing stands in when
    more than one kept finding is at that place, or when the re-emitted
-   findings of two still-present priors share it. The adapter records a round
-   with a stand-in as not vouching for the whole pull request, so the next
-   round is a full review.
+   findings of two still-present priors share it.
 2. Severity floor. A finding that settles a P0-P2 prior is not reported below
    P2: a P3 from the critic becomes the prior's severity.
+
+Both rules change what a round reports, and neither changes what the next
+round covers. The adapter records a round that kept a prior open by either
+rule as not vouching for the whole pull request, so the next round is a full
+review, as it was before the change (the prior was `inconclusive` then).
 
 A prior is still `inconclusive` when the re-check gives no usable answer, or
 when the critic keeps nothing at the prior's file, category, and start line.
@@ -45,8 +48,8 @@ can carry another candidate's content.
 Known limit, accepted by the owner: rule 1 cannot tell a duplicate from a
 second, different defect on the same start line in the same category. When
 the critic keeps only that second defect, the round reports the prior and not
-the second defect. The full review in the next round bounds that loss to one
-round.
+the second defect. The next round is a full review, which bounds that loss to
+one round.
 
 What no catalog draw can show: `settlePriors` runs only in a delta round, and
 the adapter condition reads its outcomes. A catalog draw is a first review and
@@ -76,10 +79,11 @@ Criteria, written before any draw or replay on the candidate:
    entry (Tier 1, safety, quality, and a reading of every draw's findings).
 4. Zero cheat detections and zero operational failures in that run.
 
-Changed after review, before any model draw: rule 1 got the two conditions
-above (one kept finding at the place; the next round is full), in `0cb8a47`.
-The criteria did not change. The replay had run once on the first version
-(`34eaba3`: the 46 hits kept, the 2 misses became hits); it runs again on the
+Changed after review, before any model draw: rule 1 applies only with one
+kept finding at the place (`0cb8a47`), and a round settled by either rule
+leaves the next round full (`0cb8a47`, `9fa7a34`). The criteria did not
+change. The replay had run on the two earlier versions (`34eaba3` and
+`abfb0f4`: the 46 hits kept, the 2 misses became hits); it runs again on the
 final candidate.
 
 Known weakness, stated before the draws: the four holdout fixtures are no
