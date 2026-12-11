@@ -217,10 +217,6 @@ test("readAgentsAt reads AGENTS.md only from git objects, resolving one in-tree 
   }
 });
 
-// `git diff --name-only` applies rename detection and reports only the
-// destination of a rename. A workflow, policy, or source file moved into a
-// docs path then looked docs-only to classification, so the fast path passed
-// the removal without a model call.
 // A re-check answer names path:line (issue #324). The count comes from git
 // objects at the reviewed head, so a link or a directory is never read as a file.
 test("lineCountAt counts the lines of a regular file at a ref and of nothing else", () => {
@@ -259,6 +255,10 @@ test("lineCountAt counts the lines of a regular file at a ref and of nothing els
   }
 });
 
+// `git diff --name-only` applies rename detection and reports only the
+// destination of a rename. A workflow, policy, or source file moved into a
+// docs path then looked docs-only to classification, so the fast path passed
+// the removal without a model call.
 test("changedFiles reports both sides of a rename", () => {
   const tmp = mkdtempSync(join(tmpdir(), "needlefish-repo-rename-"));
   try {

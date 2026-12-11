@@ -174,8 +174,9 @@ What this run does not show:
 
 Reports: [fixture validity on base](evidence/2026-12-12-delta-recheck-cite/base-8c09388-fixture-validity-x3.json),
 [rounds x3](evidence/2026-12-12-delta-recheck-cite/cand-445e7be-rounds-x3.json),
-and the [replay summary](evidence/2026-12-12-delta-recheck-cite/replay-cand-445e7be.json)
-of the 96 recorded draws on the candidate.
+and the replay summaries of the 96 recorded draws on
+[base](evidence/2026-12-12-delta-recheck-cite/replay-base-58bc29c.json) and on
+the [candidate](evidence/2026-12-12-delta-recheck-cite/replay-cand-445e7be.json).
 
 ## 2026-12-11 — Delta rounds: a duplicate on another line, and an unanchored prior (issue #330, Class R)
 
