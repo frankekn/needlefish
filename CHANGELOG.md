@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.13 — 2026-12-12
+
+- GitHub: delta-scoped later rounds, off by default. With
+  `NEEDLEFISH_DELTA_ROUNDS=1` (composite action: `delta_rounds: true`), a
+  later round reviews only the changes since the previous reviewed head and
+  re-checks each prior finding at the new head. A first review, `--recheck`,
+  a rebase or force-push, a merge commit, a changed merge base, a large
+  delta, and any doubt give a full round. A prior is cleared only by a
+  re-check answer that cites a `path:line` that exists at the head; a
+  blocking prior that the re-check cannot settle gives `needs_human` and a
+  full next round. With the variable unset, reviews and the state marker are
+  unchanged. See "Delta-scoped later rounds" in `docs/reference.md`
+  (#323, #329, #331, #332, Class R).
+
 ## 0.4.12 — 2026-12-08
 
 - Runner output: a JSON answer whose strings quote a code-fence delimiter is

@@ -16,7 +16,7 @@ critic filter the findings. Fixed rules derive the final verdict.
 
 Use a trusted Git repository. You need Node 20+, Git 2.41+, and an authenticated
 `codex`, `claude`, or `opencode` CLI on `PATH`.
-Run the published v0.4.12 CLI from the repository root.
+Run the published v0.4.13 CLI from the repository root.
 The full reference describes current source behavior.
 
 ```bash

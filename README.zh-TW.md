@@ -15,7 +15,7 @@ Needlefish 在 merge 前審查 Git 變更中的缺陷。審查與 critic 篩選 
 
 使用可信任的 Git repo。需要 Node 20 以上、Git 2.41 以上，以及已登入的
 `codex`、`claude` 或 `opencode` CLI，並讓 CLI 位於 `PATH`。
-已發布的 v0.4.12 CLI 請從 repo 根目錄執行。
+已發布的 v0.4.13 CLI 請從 repo 根目錄執行。
 完整參考描述目前的原始碼行為。
 
 ```bash
