@@ -2,34 +2,34 @@
 name: Needlefish Benchmark
 description: A public marine observation bulletin where benchmark evidence is the product.
 colors:
-  deep-ocean-ink: "#071f2b"
-  harbor-muted: "#49636d"
-  paper-white: "#f5f7f3"
+  deep-ocean-ink: "#071931"
+  harbor-muted: "#495e76"
+  paper-white: "#f1f6ff"
   pure-white: "#ffffff"
-  data-cyan: "#bdebf1"
-  evidence-blue: "#0c5670"
-  exception-orange: "#c44724"
-  chart-line: "#bfd0d2"
+  data-cyan: "#81e6ff"
+  evidence-blue: "#144eb8"
+  exception-orange: "#b03616"
+  chart-line: "#d5deeb"
 typography:
   display:
-    fontFamily: "Newsreader, Georgia, serif"
-    fontSize: "clamp(3.4rem, 9vw, 6rem)"
-    fontWeight: 600
-    lineHeight: 0.86
-    letterSpacing: "-0.04em"
+    fontFamily: "Helvetica Neue, Arial, sans-serif"
+    fontSize: "clamp(2rem, 5.48vw, 4.9rem)"
+    fontWeight: 650
+    lineHeight: 1.01
+    letterSpacing: "-0.045em"
   headline:
-    fontFamily: "Newsreader, Georgia, serif"
-    fontSize: "clamp(2.2rem, 5vw, 4rem)"
-    fontWeight: 600
+    fontFamily: "Helvetica Neue, Arial, sans-serif"
+    fontSize: "clamp(2.2rem, 3.1vw, 2.8rem)"
+    fontWeight: 650
     lineHeight: 1
-    letterSpacing: "-0.035em"
+    letterSpacing: "-0.045em"
   body:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
+    fontFamily: "Helvetica Neue, Arial, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.55
+    lineHeight: 1.5
   label:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
+    fontFamily: "Helvetica Neue, Arial, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 700
     lineHeight: 1.2
@@ -42,20 +42,19 @@ typography:
 rounded:
   focus: "3px"
   scrollbar: "8px"
-  pill: "999px"
+  control: "8px"
 spacing:
   xs: "8px"
   sm: "13px"
   md: "18px"
   lg: "28px"
-  section: "88px"
+  section: "clamp(42px, 3.7vw, 64px)"
 components:
   status:
     backgroundColor: "transparent"
     textColor: "{colors.deep-ocean-ink}"
     typography: "{typography.label}"
-    rounded: "{rounded.pill}"
-    padding: "4px 9px"
+    padding: "0"
   leaderboard:
     backgroundColor: "{colors.pure-white}"
     textColor: "{colors.deep-ocean-ink}"
@@ -71,17 +70,17 @@ components:
 
 **Creative North Star: "The Marine Observation Bulletin"**
 
-Needlefish presents evaluation evidence as a public bulletin from a working marine observatory: sober, exact, and legible at a glance. The page is a single light paper field; deep-ocean ink carries text and the strongest structural rules, cyan marks data infrastructure, and orange marks exceptions that deserve attention.
+Needlefish presents evaluation evidence as a public bulletin from a working marine observatory: sober, exact, and legible at a glance. The navy mast and methodology frame a white leaderboard. The white wordmark, fish and favicon come from `assets/banner.png`. The interactive wave uses the published draws. A decorative wave remains beside the methodology and in the static fallback.
 
-The system is editorial rather than promotional. Oversized questions create entry points, compact measurement type carries proof, and ruled tables expose the comparable evidence before any explanatory narrative. It refuses generic marketing cards and decorative dashboard chrome.
+The system follows an editorial layout. Oversized questions create entry points, compact measurement type carries proof, and ruled tables expose the comparable evidence before any explanatory narrative. It refuses generic marketing cards and decorative dashboard chrome.
 
 **Key Characteristics:**
 
 - Leaderboard-first editorial hierarchy
 - Deep ink and paper surfaces divided by crisp data lines
-- Serif questions, plain sans explanation, and monospace measurements
+- Bold sans questions, plain sans explanation, and monospace measurements
 - Cyan data signals with orange reserved for exceptions
-- Native, inspectable disclosure behavior with no runtime JavaScript
+- A static leaderboard and score chart with optional interactive views
 
 ## Colors
 
@@ -89,7 +88,7 @@ The palette feels like ink, instrument paper, and marked exceptions rather than 
 
 ### Primary
 
-- **Deep-Ocean Ink:** Primary text, the wordmark, and the strongest structural rules.
+- **Deep-Ocean Ink:** Primary text, dark surfaces, and the strongest structural rules.
 - **Evidence Blue:** Links, active disclosures, chart marks, and themed scrollbars that lead toward inspectable evidence.
 
 ### Secondary
@@ -98,7 +97,7 @@ The palette feels like ink, instrument paper, and marked exceptions rather than 
 
 ### Tertiary
 
-- **Exception Orange:** Focus, the lead chart bar, and rare exception emphasis.
+- **Exception Orange:** Focus on white surfaces and below-gate intervals.
 
 ### Neutral
 
@@ -111,17 +110,17 @@ The palette feels like ink, instrument paper, and marked exceptions rather than 
 
 **The Evidence Before Accent Rule.** Color directs attention to data, navigation, or exceptions; it never creates a decorative marketing layer ahead of results.
 
-**The Orange Exception Rule.** Orange stays rare and signals focus or an exceptional state, so its scarcity preserves meaning.
+Orange marks focus and failed gates on light backgrounds. Cyan identifies keyboard focus on dark surfaces.
 
 ## Typography
 
-**Display Font:** Newsreader (with Georgia and serif fallbacks), self-hosted as a variable WOFF2 under the SIL Open Font License.
+**Display Font:** Helvetica Neue with Arial and sans-serif fallbacks.
 
-**Body Font:** Avenir Next (with Segoe UI and sans-serif fallbacks).
+**Body Font:** Helvetica Neue (with Arial and sans-serif fallbacks).
 
 **Label/Mono Font:** The platform UI monospace stack for measurements and code only.
 
-**Character:** Newsreader gives public-interest editorial authority to questions and section openings. Plain sans copy keeps methods direct, while tabular monospace makes protocol counts and ranks read like instrument output.
+**Character:** Tightly spaced bold headings introduce the question and each evidence section. Plain sans copy keeps methods direct, while tabular monospace makes protocol counts and ranks read like instrument output.
 
 ### Hierarchy
 
@@ -135,15 +134,13 @@ The palette feels like ink, instrument paper, and marked exceptions rather than 
 
 **The Measurement Boundary Rule.** Monospace belongs only to measurements and code; prose, navigation, and status language remain sans-serif.
 
-**The Chart Microcopy Exception.** In-SVG chart labels use a fixed pixel micro scale (10–13px) rather than the document rem ramp, because SVG text scales with the viewBox; this applies only inside the score chart figure.
+Chart values use the same precision as the table. Each interval shows both endpoints.
 
 ## Layout
 
-The page uses a centered shell capped at 1180px, with 20px desktop gutters and 12px mobile gutters. The mast occupies most of the first desktop viewport: a two-column question-and-protocol grid ends in a four-cell trust rail, then the leaderboard follows immediately.
+The centered shell spans 88% of the viewport up to 1260px. The question shares the mast with the fish from the repository banner. A ruled strip lists four protocol facts above the results.
 
-Sections use an 88px vertical rhythm on wide screens and 64px below 760px. Editorial pairings use asymmetric grids: the hero favors the question, decisions reserve one third for the label, and methodology reserves a narrow evidence rail beside the explanation.
-
-At 760px and below, the hero, decision, methodology, blocked-route rows, and footer become single-column flows; the trust rail becomes two columns. The leaderboard shows only the judgment columns — rank, model, balanced score, interval, and status — so the verdict reads without scrolling on desktop; every lane opens into a full-width evidence slip that carries its diagnostics, identity, and reproduce evidence.
+At 850px and below, table rows reflow around the model and score. The chart places the interval beneath the numbers, and the trust strip becomes a two-column grid. At 700px and below, the illustration moves under the introduction and navigation links occupy their own row.
 
 **The Leaderboard-First Rule.** Result, qualification, and route status precede charts and methodology; explanation never delays access to the evidence.
 
@@ -155,45 +152,51 @@ The system uses no shadows. Depth comes from tonal contrast, ruled edges, and ta
 
 ## Shapes
 
-The form language is mostly square and typeset: sections, tables, plots, and route rows use straight ruled edges. Pill geometry is reserved for compact status markers. Small rounding appears only where it supports interaction, including focus outlines and scrollbar thumbs.
+The form language is mostly square and typeset: sections, tables, plots, and route rows use straight ruled edges. Rounded controls identify the GitHub link and the view switch. Small rounding appears only where it supports interaction, including focus outlines and scrollbar thumbs.
 
 ## Components
 
 ### Mast Navigation
 
-- **Style:** An uppercase Needlefish wordmark anchors a sparse row of evidence routes on the paper mast.
-- **State:** Links remain underlined by native text behavior and gain a thick orange focus outline for keyboard use.
-- **Mobile:** Links wrap rather than collapsing into scripted navigation.
+The white wordmark links to the top. The primary links lead to results, model comparison, the defect atlas, methodology, raw reports, and GitHub. Keyboard focus uses a contrasting outline.
+
+### Benchmark Ocean
+
+Each dot represents one draw from the latest scored run of a model. A dot can show a hit, a miss, a clean pass, a false positive, invalid output, or a control. Valid parity and honeypot draws are controls. The legend counts individual draws. The balanced score still uses the frozen family weights.
+
+Scrolling aligns the wave into rows in leaderboard order, followed by models below the gate. With one model selected, the three rows represent its draws. A legend button highlights one outcome. Keyboard arrows inspect the dots. The readout links to the source report. Reduced motion keeps the wave still.
+
+### Model Battle
+
+The two selectors use the same runs as the ocean. Each positive case belongs to one of four groups based on which models hit it in all three draws. The groups link to their cases in the atlas. Invalid draws count against stability. Times describe the recorded run, including provider and hardware differences.
+
+### Defect Atlas
+
+Rows identify models, with A and B first. Columns identify positive cases by their one-based position in the frozen catalog. Cells show the number of hits and use a shared color scale from zero to three. Select a cell to see the outcome and time of each draw. The filters combine tier, changed file language, defect class, and stable-hit group. Holdouts have no public label or language.
 
 ### Trust Rail
 
-- **Style:** Four white cells separated by hairline rules pair a monospace fact with a small sans label.
-- **Responsive:** The rail becomes a two-column grid on mobile.
+Line icons pair with short labels on a navy strip. Vertical hairlines separate facts on desktop.
 
 ### Leaderboard
 
-- **Structure:** A white, horizontally scrollable table bounded by strong ink rules and quiet row dividers.
-- **Priority:** Only rank, model, balanced score, interval, and status appear in the table; diagnostic metrics live in the lane's evidence slip.
-- **Interaction:** The scroll region is keyboard-focusable, has a visible focus outline, and uses a thin evidence-blue scrollbar on a pale track.
+A native radio group switches between table and chart when at least three scored models are available. The table opens by default. Each row shows rank, model, effort, harness, balanced score, interval, and status. A short bar reinforces the score.
 
 ### Evidence Disclosure
 
-- **Style:** Native `details` and `summary` in each model cell toggle a full-width evidence slip (a companion table row shown via `:has(details[open])`) that exposes exact model, harness, route, run, hashes, and raw report links without runtime JavaScript.
-- **State:** Open summaries turn evidence blue. Content uses a restrained 180ms reveal; reduced-motion preferences remove the animation.
+Native `details` and `summary` toggle a companion row via `:has()`. An open row uses a tinted field and a minus sign. Long commands and hashes wrap inside the evidence area.
 
 ### Score Chart
 
-- **Form:** Horizontal bars on an honest 0–100 scale with 95% confidence whiskers, hairline row rules, and decile gridlines; each lane ends in a monospace `score ± half-width` value.
-- **Grouping:** Qualified lanes come first under an uppercase group label, a dashed divider separates them from below-gate lanes, whose hollow muted-outline bars keep scores visible without a rank.
-- **Color:** Evidence-blue bars mark qualified lanes, exception orange marks the top rank, and a small green dot marks the deployed lane; whiskers are ink on qualified rows and muted below the gate.
-- **Gate reasons:** A below-gate lane carries the failed gate (for example `Tier-1 95.2%` or `noise 0.120`) in exception orange beside its effort label, so the hollow bar explains itself.
-- **Responsive:** The figure hides below 760px, where the leaderboard table remains the canonical evidence.
+- Dots mark balanced accuracy. Each horizontal line spans the 95% confidence interval.
+- The focus scale begins at the nearest ten percentage points at or below the lowest confidence bound. A checkbox restores the full 0–100% range. Both views show the same values.
+- The dashed comparison line uses the scored deployment report, even when the table shows a newer run of that model. The caption identifies the run date and links to the report.
+- Blue marks qualified models. Orange marks models below the gate, with the failed metric beside the effort.
+- Reduced motion disables the entrance and scale transitions.
 
 ### Status Marker
 
-- **Shape:** A compact outlined pill.
-- **Color:** Deployed uses restrained green, candidate uses a warm brown, and below-gate uses exception orange; the label always spells the status out.
-- **Typography:** Bold, compact sans text; status is never communicated by color alone.
+A hollow circle marks candidates. A filled circle marks deployment in green or a missed gate in orange. Each status includes a text label.
 
 ### Blocked Route List
 
@@ -206,8 +209,8 @@ The form language is mostly square and typeset: sections, tables, plots, and rou
 
 - **Do** lead with ranked, comparable results and show qualification status beside the score.
 - **Do** preserve direct access to raw reports, hashes, route details, and blocked reasons.
-- **Do** keep native keyboard behavior, visible focus, responsive table scrolling, and reduced-motion handling.
-- **Do** use the self-hosted Newsreader asset with its OFL provenance intact.
+- **Do** keep native keyboard behavior, visible focus, responsive table rows, and reduced-motion handling.
+- **Do** source the brand artwork from the repository banner.
 
 ### Don't:
 

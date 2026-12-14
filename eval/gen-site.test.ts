@@ -7,6 +7,7 @@ import { scorerHash } from "./shared/scorer-hash";
 import { displayedMetrics, operationalFailures, tierRecall } from "./shared/publication";
 import {
   balancedReviewAccuracy,
+  fixtureClassifications,
   renderSite,
   statisticalRanks,
   validateExcludedReportFiles,
@@ -115,7 +116,11 @@ test("renderSite publishes comparable lanes and blocked routes", () => {
   assert.match(html, /aria-label="Benchmark trust facts"/);
   assert.match(html, /Skip to leaderboard/);
   assert.match(html, /aria-label="Qualified model leaderboard" tabindex="0"/);
-  assert.match(html, /Scroll horizontally to see every column/);
+  const disclosures = [...html.matchAll(/<summary aria-controls="([^"]+)">/g)];
+  assert.equal(disclosures.length, lanes.length);
+  for (const [, id] of disclosures) assert.ok(html.includes(`<tr class="evidence" id="${id}">`));
+  assert.match(html, /id="graph" name="view"/);
+  assert.equal(html.match(/class="track"/g)?.length, lanes.length);
   assert.match(html, /Below gate: Tier-1 miss/);
   const releaseVersion = String(JSON.parse(readFileSync("package.json", "utf8")).version);
   assert.match(html, new RegExp(`Release ${releaseVersion.replaceAll(".", "\\.")} is blocked`));
@@ -124,7 +129,86 @@ test("renderSite publishes comparable lanes and blocked routes", () => {
   assert.match(html, /Verdict match/);
   assert.match(html, /Positive noise \/ review/);
   assert.match(html, /Balanced Review Accuracy/);
-  assert.match(html, /seed 6ba00010/);
+  assert.match(html, /href="\.\/site\.css"/);
+});
+
+function observations(html: string): string {
+  const match = html.match(/<script type="application\/json" id="observations">([^<]+)<\/script>/);
+  assert.ok(match);
+  return match[1];
+}
+
+test("explorer aligns draws by case and draw number without publishing sealed metadata", () => {
+  const { manifest, lanes } = setup();
+  const [first, second] = canonical.fixtureIds;
+  const publicCase = {
+    id: first, kind: "negative" as const, description: "unpublished", defectClass: "public</script>",
+    baseFiles: { "a.ts": "old", "same.py": "same" },
+    headFiles: { "a.ts": "new", "same.py": "same" },
+    expected: { verdict: "pass" as const },
+  };
+  const { publicCases } = fixtureClassifications([
+    publicCase, { ...publicCase, id: second, holdout: true, defectClass: "sealed-label" },
+  ]);
+  const catalog = { ...canonical, publicCases };
+  const payload = observations(renderSite(manifest, lanes, catalog));
+  assert.ok(payload.includes("TypeScript"));
+  assert.ok(payload.includes("public\\u003c/script>"));
+  assert.doesNotMatch(payload, /sealed-label|unpublished|Python|mustFind|findings/);
+  const reversed = lanes.map(lane => ({
+    ...lane, report: { ...lane.report, results: [...lane.report.results].reverse() },
+  }));
+  assert.equal(observations(renderSite(manifest, reversed, catalog)), payload);
+});
+
+test("chart comparison requires a scored deployment and treats equal scores as zero", () => {
+  const { manifest, lanes } = setup();
+  const html = renderSite(manifest, lanes, canonical);
+  assert.match(html, /Compare with Deployed/);
+  assert.equal(html.match(/>0\.00 pp</g)?.length, lanes.length - 1);
+  const candidates = lanes.map(lane => ({
+    ...lane,
+    config: { ...lane.config, status: "Candidate" as const },
+  }));
+  const without = renderSite({ ...manifest, lanes: candidates.map(lane => lane.config) }, candidates, canonical);
+  assert.doesNotMatch(without, /Compare with|class="difference"|--baseline/);
+});
+
+test("a newer result for the same model does not replace the deployment reference", () => {
+  const { manifest, lanes } = setup();
+  const newer = {
+    config: config("results/new.json", "Replacement"),
+    report: {
+      ...lanes[0].report,
+      createdAt: "2026-11-01T00:00:00Z",
+      reproductionCommand: "node --import tsx eval/run.ts --runner codex --report eval/reports/new.json",
+    },
+  };
+  const configured = [...lanes, { ...newer, config: { ...newer.config, name: lanes[0].config.name } }];
+  const html = renderSite({ ...manifest, lanes: configured.map(lane => lane.config) }, configured, canonical);
+  assert.match(html, /deployed\.json">deployed run from/);
+  assert.equal(html.match(/>0\.00 pp</g)?.length, 3);
+});
+
+test("chart focus preserves the full interval and the score on both scales", () => {
+  const { manifest, lanes } = setup();
+  const html = renderSite(manifest, lanes, canonical);
+  const focus = html.match(/Focus on (\d+)%–100%/);
+  assert.ok(focus);
+  const minimum = Number(focus[1]);
+  const marks = [...html.matchAll(/class="track" aria-hidden="true" style="([^"]+)"/g)];
+  assert.equal(marks.length, lanes.length);
+  for (const mark of marks) {
+    const values = Object.fromEntries(mark[1].split(";").map((property) => {
+      const [name, value] = property.split(":");
+      return [name, Number.parseFloat(value)];
+    }));
+    for (const [full, detail] of [["--low", "--from"], ["--score", "--detail"], ["--high", "--to"]]) {
+      assert.ok(values[detail] >= 0 && values[detail] <= 100);
+      const restored = minimum + values[detail] * (100 - minimum) / 100;
+      assert.ok(Math.abs(restored - values[full]) < 0.006);
+    }
+  }
 });
 
 test("renderSite shows the newest run per model with its ID and harness, preserving older reports", () => {
@@ -136,7 +220,8 @@ test("renderSite shows the newest run per model with its ID and harness, preserv
   };
   const configured = [deployed, current, earlier];
   const html = renderSite({ ...manifest, lanes: configured.map(lane => lane.config) }, configured, canonical);
-  assert.equal(html.match(/<summary>Candidate A /g)?.length, 1);
+  assert.equal(html.match(/<summary [^>]*>Candidate A /g)?.length, 1);
+  assert.doesNotMatch(html, /id="graph"|class="plot"/);
   assert.match(html, /<th scope="col">Harness<\/th>/);
   assert.match(html, /<code class="model-id">model-1017<\/code><\/summary><\/details><\/th><td>Codex CLI 1\.6\.0<\/td>/);
   assert.match(html, /<h3>Earlier runs<\/h3><ul><li><a href="[^"]+candidate-a\.json">/);
@@ -366,6 +451,7 @@ test("renderSite excludes operational failures from model scoring", () => {
     html.indexOf("Not run"),
   );
   assert.doesNotMatch(leaderboard, /Candidate A/);
+  assert.doesNotMatch(observations(html), /Candidate A/);
   assert.match(html, /Not ranked[\s\S]*Candidate A[\s\S]*1 provider or infrastructure draw failure/);
 });
 

@@ -79,10 +79,38 @@ function reviewFamilyAggregates(report: PublishedReport): ReviewFamilyAggregates
   return report.aggregates as ReviewFamilyAggregates;
 }
 
+interface SiteCatalog extends FixtureClassifications {
+  readonly publicCases?: ReadonlyMap<string, { readonly id: string; readonly label: string; readonly languages: readonly string[] }>;
+}
+
+function changedFiles(spec: FixtureSpec): Set<string> {
+  return new Set([
+    ...Object.entries(spec.headFiles)
+      .filter(([file, content]) => spec.baseFiles[file] !== content)
+      .map(([file]) => file),
+    ...(spec.deletedFiles ?? []),
+    ...(spec.renamedFiles ?? []).flatMap(({ from, to }) => [from, to]),
+  ]);
+}
+
+const languages = new Map([
+  ["ts", "TypeScript"], ["tsx", "TypeScript"], ["py", "Python"], ["rs", "Rust"],
+  ["go", "Go"], ["sql", "SQL"], ["yml", "YAML"], ["yaml", "YAML"], ["md", "Markdown"],
+]);
+
+function changedLanguages(spec: FixtureSpec): string[] {
+  const names = [...changedFiles(spec)].map(file => path.basename(file) === "Dockerfile"
+    ? "Dockerfile" : languages.get(path.extname(file).slice(1)) ?? "Other");
+  return [...new Set(names)];
+}
+
 export function fixtureClassifications(
   specs: readonly FixtureSpec[],
-): FixtureClassifications {
+): SiteCatalog {
   return {
+    publicCases: new Map(specs.filter(spec => !spec.holdout).map(spec => [
+      spec.id, { id: spec.id, label: spec.defectClass, languages: changedLanguages(spec) },
+    ])),
     fixtureIds: specs.map((spec) => spec.id),
     fixtureKinds: Object.fromEntries(specs.map((spec) => [spec.id, spec.kind])),
     fixtureTiers: Object.fromEntries(
@@ -102,13 +130,7 @@ export function fixtureClassifications(
     ),
     fastPathFixtureIds: specs
       .filter((spec) => {
-        const changed = new Set<string>([
-          ...Object.entries(spec.headFiles)
-            .filter(([file, content]) => spec.baseFiles[file] !== content)
-            .map(([file]) => file),
-          ...(spec.deletedFiles ?? []),
-          ...(spec.renamedFiles ?? []).flatMap(({ from, to }) => [from, to]),
-        ]);
+        const changed = changedFiles(spec);
         return (
           changed.size > 0 &&
           [...changed].every(
@@ -791,86 +813,60 @@ function rawUrl(report: string): string {
 function chart(
   qualifiedLanes: readonly Lane[],
   disqualifiedLanes: readonly Lane[],
+  deployed: Lane | undefined,
   positiveFamilies?: Readonly<Record<string, string>>,
 ): string {
   const groups = [
     { label: "Qualified", lanes: qualifiedLanes, gate: false },
     { label: "Below gate · score shown, no rank", lanes: disqualifiedLanes, gate: true },
   ].filter(({ lanes }) => lanes.length > 0);
-  const total = qualifiedLanes.length + disqualifiedLanes.length;
-  if (total < 3) return "";
-  const width = 980;
-  const labelX = 236;
-  const plotX0 = 252;
-  const plotX1 = 860;
-  const top = 34;
-  const rowH = 42;
-  const barH = 16;
-  const groupH = 26;
-  const gap = 16;
-  const bottom = 12;
-  const height =
-    top +
-    groups.reduce((sum, { lanes }) => sum + groupH + lanes.length * rowH, 0) +
-    gap * (groups.length - 1) +
-    bottom;
-  const scale = (value: number) => plotX0 + value * (plotX1 - plotX0);
-  const grid = [0, 0.2, 0.4, 0.6, 0.8, 1]
-    .map(
-      (v) =>
-        `<line class="grid" x1="${scale(v)}" y1="${top - 4}" x2="${scale(v)}" y2="${height - bottom}"/><text x="${scale(v)}" y="${top - 12}" text-anchor="middle">${v * 100}</text>`,
-    )
-    .join("");
-  const parts: string[] = [];
-  let yCursor = top;
-  groups.forEach(({ label, lanes, gate }, groupIndex) => {
-    if (groupIndex > 0) {
-      const dy = yCursor + gap / 2;
-      parts.push(`<line class="divider" x1="8" y1="${dy}" x2="${width - 8}" y2="${dy}"/>`);
-      yCursor += gap;
-    }
-    parts.push(
-      `<text class="grp" x="${plotX0}" y="${yCursor + 12}">${escapeHtml(label)}</text>`,
-    );
-    yCursor += groupH;
-    lanes.forEach(({ config, report }, index) => {
-      const ry = yCursor + index * rowH;
-      if (index > 0) {
-        parts.push(`<line class="rule" x1="8" y1="${ry}" x2="${width - 8}" y2="${ry}"/>`);
-      }
-      const barY = ry + (rowH - barH) / 2 - 2;
-      const midY = barY + barH / 2;
-       const score = balancedReviewAccuracy(report, positiveFamilies);
-       const [lower, upper] = scoreConfidenceInterval(report, positiveFamilies);
-      const first = !gate && groupIndex === 0 && index === 0;
-      const barClass = gate ? "bar bar-gate" : first ? "bar bar-first" : "bar";
-      const whiskClass = gate ? "whisk whisk-gate" : "whisk";
-      const deployed = config.status === "Deployed" ? `<tspan class="dep">●</tspan> ` : "";
-      const half = (((upper - lower) / 2) * 100).toFixed(1);
-      const t1 = tierRecall(report, 1);
-       const noise = displayedMetrics(report, positiveFamilies).meanNoisePerPositive;
-      const reasons: string[] = [];
+  if (qualifiedLanes.length + disqualifiedLanes.length < 3) return "";
+  const displayed = [...qualifiedLanes, ...disqualifiedLanes];
+  const reference = deployed && balancedReviewAccuracy(deployed.report, positiveFamilies);
+  const floor = Math.min(0.9, reference ?? 1, ...displayed.map(({ report }) =>
+    scoreConfidenceInterval(report, positiveFamilies)[0],
+  ));
+  const start = Math.floor(floor * 10) / 10;
+  const position = (value: number) => percent((value - start) / (1 - start), 3);
+  const ticks = (minimum: number) =>
+    [0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+      const value = minimum + fraction * (1 - minimum);
+      return `<span>${percent(value, 1).replace(".0%", "%")}</span>`;
+    }).join("");
+  const sections = groups.map(({ label, lanes, gate }) => {
+    const rows = lanes.map(({ config, report }) => {
+      const accuracy = balancedReviewAccuracy(report, positiveFamilies);
+      const score = percent(accuracy, 2);
+      const [lower, upper] = scoreConfidenceInterval(report, positiveFamilies);
+      const notes = [escapeHtml(report.effort)];
+      if (config.status === "Deployed") notes.push("Deployed");
       if (gate) {
-        if (!tierOneInterimGate(report).passed) reasons.push(`Tier-1 ${percent(t1)}`);
-        if (noise > MAX_MEAN_NOISE_PER_POSITIVE) reasons.push(`noise ${noise.toFixed(3)}`);
+        if (!tierOneInterimGate(report).passed) notes.push(`Tier-1 ${percent(tierRecall(report, 1))}`);
+        const noise = displayedMetrics(report, positiveFamilies).meanNoisePerPositive;
+        if (noise > MAX_MEAN_NOISE_PER_POSITIVE) notes.push(`noise ${noise.toFixed(3)}`);
       }
-      const gateWhy = reasons.length
-        ? ` <tspan class="gate-why">· ${escapeHtml(reasons.join(" + "))}</tspan>`
-        : "";
-      parts.push(
-        `<g><rect class="track" x="${plotX0}" y="${barY}" width="${plotX1 - plotX0}" height="${barH}"/>` +
-          `<rect class="${barClass}" x="${plotX0}" y="${barY}" width="${(scale(score) - plotX0).toFixed(1)}" height="${barH}"/>` +
-          `<line class="${whiskClass}" x1="${scale(lower).toFixed(1)}" y1="${midY}" x2="${scale(upper).toFixed(1)}" y2="${midY}"/>` +
-          `<line class="${whiskClass}" x1="${scale(lower).toFixed(1)}" y1="${midY - 5}" x2="${scale(lower).toFixed(1)}" y2="${midY + 5}"/>` +
-          `<line class="${whiskClass}" x1="${scale(upper).toFixed(1)}" y1="${midY - 5}" x2="${scale(upper).toFixed(1)}" y2="${midY + 5}"/>` +
-          `<text x="${labelX}" y="${ry + 17}" text-anchor="end" class="lane-name">${deployed}${escapeHtml(config.name)}</text>` +
-          `<text x="${labelX}" y="${ry + 32}" text-anchor="end" class="lane-effort">${escapeHtml(report.effort)}${gateWhy}</text>` +
-          `<text class="val" x="${(scale(upper) + 10).toFixed(1)}" y="${midY + 4}">${escapeHtml(percent(score))} <tspan class="val-ci">± ${half}</tspan></text></g>`,
-      );
+      const difference = reference === undefined ? undefined : Number(((accuracy - reference) * 100).toFixed(2));
+      const comparison = difference === undefined || config.status === "Deployed"
+        ? ""
+        : `<span class="difference">${difference > 0 ? "+" : ""}${difference.toFixed(2)} pp</span>`;
+      return `<li>
+        <div><b>${escapeHtml(config.name)}</b>${comparison}<small>${notes.join(" · ")}</small></div>
+        <div class="track" aria-hidden="true" style="--score:${score};--low:${percent(lower, 3)};--high:${percent(upper, 3)};--detail:${position(accuracy)};--from:${position(lower)};--to:${position(upper)}"><i></i></div>
+        <div class="number">${score}<small>${percent(lower)}–${percent(upper)}</small></div>
+      </li>`;
     });
-    yCursor += lanes.length * rowH;
+    return `<h3>${label}</h3><ul class="${gate ? "below" : "qualified"}">${rows.join("")}</ul>`;
   });
-  return `<figure class="plot" aria-labelledby="plot-title"><figcaption id="plot-title">Balanced Review Accuracy by lane</figcaption><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Balanced Review Accuracy with 95% confidence intervals for ${total} scored lanes on a 0 to 100 scale. Hollow bars missed a hard gate.">${grid}${parts.join("")}</svg><p>Bars show Balanced Review Accuracy with 95% confidence whiskers on a 0–100 scale. Orange ranks first, the green mark ships in the current release, and hollow bars missed a hard gate but keep their score for comparison, with the failed gate noted beside the effort. The table remains canonical.</p></figure>`;
+  const marker = reference === undefined ? "" : ` style="--baseline:${percent(reference, 3)};--focused:${position(reference)}"`;
+  return `<figure class="plot"${marker}><figcaption>Balanced Review Accuracy</figcaption>
+    <p>Dots show scores. Lines show 95% confidence intervals.</p>
+    <div class="controls">
+${start > 0 ? `<label class="zoom"><input type="checkbox" checked> Focus on ${percent(start, 0)}–100%</label>` : ""}
+${deployed ? `<label class="compare"><input type="checkbox"> Compare with ${escapeHtml(deployed.config.name)} (deployed)</label>` : ""}
+    </div>
+${deployed && reference !== undefined ? `<p class="difference">The dashed line marks the <a href="${rawUrl(deployed.config.report)}">deployed run from <time>${escapeHtml(deployed.report.createdAt.slice(0, 10))}</time></a> at ${percent(reference, 2)}. Differences in percentage points (pp) use unrounded scores.</p>` : ""}
+    <div class="axis" aria-hidden="true"><div>${ticks(0)}</div><div>${ticks(start)}</div></div>
+    ${sections.join("")}</figure>`;
 }
 
 function laneRows(
@@ -890,6 +886,7 @@ function laneRows(
       // ranked lane can show Tier-1 below 100% without having missed the gate.
       const tierOneMiss = !tierOneInterimGate(report).passed;
       const noiseMiss = metrics.meanNoisePerPositive > MAX_MEAN_NOISE_PER_POSITIVE;
+      const score = percent(balancedReviewAccuracy(report, positiveFamilies), 2);
       const rank = ranked ? String(ranks[index]) : "—";
       const status = tierOneMiss
         ? "Below gate: Tier-1 miss"
@@ -919,7 +916,7 @@ function laneRows(
           .map(([family, value]) => [`Recall · ${family}`, percent(value as number)] as const),
         ...Object.entries(reviewFamilyAggregates(report).lineAnchorValidRateByDefectClass ?? {})
           .sort(([a], [b]) => a.localeCompare(b))
-          .map(([family, value]) => [`定位 · ${family}`, percent(value as number)] as const),
+          .map(([family, value]) => [`Line anchor · ${family}`, percent(value as number)] as const),
       ]
         .map(([label, value]) => `<span><b>${label}</b> <code>${escapeHtml(value)}</code></span>`)
         .join("");
@@ -927,13 +924,14 @@ function laneRows(
       const history = priorRuns.length
         ? `<h3>Earlier runs</h3><ul>${priorRuns.map(lane => `<li><a href="${rawUrl(lane.config.report)}">${escapeHtml(lane.report.createdAt.slice(0, 10))} · ${escapeHtml(publicLabel(lane.report.model))} · ${escapeHtml(publicLabel(harnessLabel(lane.report)))} · ${escapeHtml(lane.report.effort)} · ${percent(balancedReviewAccuracy(lane.report, positiveFamilies), 2)}</a></li>`).join("")}</ul>`
         : "";
-      return `<tr><td class="rank">${rank}</td><th scope="row"><details><summary>${escapeHtml(config.name)} <code class="effort">${escapeHtml(report.effort)}</code><code class="model-id">${escapeHtml(publicLabel(report.model))}</code></summary></details></th><td>${escapeHtml(publicLabel(harnessLabel(report)))}</td><td class="number strong">${percent(balancedReviewAccuracy(report, positiveFamilies), 2)}</td><td class="number">${percent(lower)}–${percent(upper)}</td><td><span class="status status-${tierOneMiss || noiseMiss ? "gate" : config.status.toLowerCase()}">${escapeHtml(status)}</span></td></tr><tr class="evidence"><td colspan="6"><dl><div><dt>Runner ID</dt><dd><code>${escapeHtml(report.runner)}</code></dd></div><div><dt>Route</dt><dd>${escapeHtml(publicLabel(report.route ?? ""))} (operator-attested)</dd></div><div><dt>Provider</dt><dd>${escapeHtml(publicLabel(report.provider ?? ""))} (operator-attested)</dd></div>${legacyIdentity}${legacyAuthIdentity}<div><dt>Run</dt><dd><time datetime="${escapeHtml(report.createdAt)}">${escapeHtml(report.createdAt.slice(0, 10))}</time> · ${report.fixtures?.length} fixtures × ${report.draws} draws · ${escapeHtml(report.holdout)} holdouts · anti-cheat v${report.anticheatVersion}</dd></div><div><dt>Release</dt><dd><a href="${escapeHtml(`${REPO_URL}/commit/${report.gitSha}`)}"><code>${escapeHtml(report.gitSha)}</code></a></dd></div><div><dt>Reproduce</dt><dd><code>${escapeHtml(publicLabel(report.reproductionCommand ?? ""))}</code></dd></div><div><dt>Hashes</dt><dd><code>${escapeHtml(report.promptHash)} / ${escapeHtml(report.fixtureSetHash)} / ${escapeHtml(report.scorerHash)}</code></dd></div></dl><p class="metrics">${diagnostics}</p><a href="${rawUrl(config.report)}">Raw ${escapeHtml(config.name)} ${escapeHtml(report.effort)} report</a>${history}</td></tr>`;
+      const evidenceId = `evidence-${ranked ? "qualified" : "below"}-${index}`;
+      return `<tr><td class="rank">${rank}</td><th scope="row"><details><summary aria-controls="${evidenceId}">${escapeHtml(config.name)} <code class="effort">${escapeHtml(report.effort)}</code><code class="model-id">${escapeHtml(publicLabel(report.model))}</code></summary></details></th><td>${escapeHtml(publicLabel(harnessLabel(report)))}</td><td class="number strong" style="--score:${score}">${score}</td><td class="number">${percent(lower)}–${percent(upper)}</td><td><span class="status status-${tierOneMiss || noiseMiss ? "gate" : config.status.toLowerCase()}">${escapeHtml(status)}</span></td></tr><tr class="evidence" id="${evidenceId}"><td colspan="6"><dl><div><dt>Runner ID</dt><dd><code>${escapeHtml(report.runner)}</code></dd></div><div><dt>Route</dt><dd>${escapeHtml(publicLabel(report.route ?? ""))} (operator-attested)</dd></div><div><dt>Provider</dt><dd>${escapeHtml(publicLabel(report.provider ?? ""))} (operator-attested)</dd></div>${legacyIdentity}${legacyAuthIdentity}<div><dt>Run</dt><dd><time datetime="${escapeHtml(report.createdAt)}">${escapeHtml(report.createdAt.slice(0, 10))}</time> · ${report.fixtures?.length} fixtures × ${report.draws} draws · ${escapeHtml(report.holdout)} holdouts · anti-cheat v${report.anticheatVersion}</dd></div><div><dt>Release</dt><dd><a href="${escapeHtml(`${REPO_URL}/commit/${report.gitSha}`)}"><code>${escapeHtml(report.gitSha)}</code></a></dd></div><div><dt>Reproduce</dt><dd><code>${escapeHtml(publicLabel(report.reproductionCommand ?? ""))}</code></dd></div><div><dt>Hashes</dt><dd><code>${escapeHtml(report.promptHash)} / ${escapeHtml(report.fixtureSetHash)} / ${escapeHtml(report.scorerHash)}</code></dd></div></dl><p class="metrics">${diagnostics}</p><a href="${rawUrl(config.report)}">Raw ${escapeHtml(config.name)} ${escapeHtml(report.effort)} report</a>${history}</td></tr>`;
     })
     .join("");
 }
 
 function laneTable(lanes: readonly Lane[], label: string, ranked: boolean, scored: readonly Lane[], positiveFamilies?: Readonly<Record<string, string>>): string {
-  return `<p class="table-hint">Scroll horizontally to see every column.</p><div class="table-wrap" role="region" aria-label="${escapeHtml(label)}" tabindex="0"><table><thead><tr><th scope="col">Rank<a class="fn" href="#method" aria-label="How ranks are assigned">†</a></th><th scope="col">Model</th><th scope="col">Harness</th><th scope="col" class="number">Balanced score</th><th scope="col" class="number">95% CI</th><th scope="col">Status</th></tr></thead><tbody>${laneRows(lanes, ranked, scored, positiveFamilies)}</tbody></table></div>`;
+  return `<div class="table-wrap" role="region" aria-label="${escapeHtml(label)}" tabindex="0"><table><thead><tr><th scope="col">Rank<a class="fn" href="#method" aria-label="How ranks are assigned">†</a></th><th scope="col">Model</th><th scope="col">Harness</th><th scope="col" class="number">Balanced score</th><th scope="col" class="number">95% CI</th><th scope="col">Status</th></tr></thead><tbody>${laneRows(lanes, ranked, scored, positiveFamilies)}</tbody></table></div>`;
 }
 
 function blockedRows(blocked: readonly BlockedConfig[]): string {
@@ -956,10 +954,56 @@ export function qualifies(report: PublishedReport): boolean {
   );
 }
 
+function explorerData(
+  catalog: SiteCatalog,
+  lanes: readonly Lane[],
+  qualifiedCount: number,
+  families?: Readonly<Record<string, string>>,
+): string {
+  const cases = catalog.fixtureIds.map(id => ({
+    kind: catalog.fixtureKinds[id],
+    tier: catalog.fixtureTiers[id],
+    ...catalog.publicCases?.get(id),
+  }));
+  const models = lanes.map(({ config, report }, index) => {
+    // Completeness and uniqueness were checked by validateComparability.
+    const draws = new Map<string, DrawResult[]>();
+    for (const result of report.results) {
+      const bucket = draws.get(result.fixtureId) ?? [];
+      bucket[result.draw] = result;
+      draws.set(result.fixtureId, bucket);
+    }
+    const results = catalog.fixtureIds.map(id => {
+      const bucket = draws.get(id);
+      if (!bucket) throw new Error("Missing published draws");
+      return bucket.map(({ durationMs, score }) => {
+        const kind = catalog.fixtureKinds[id];
+        let outcome = "control";
+        if (!score.formatOk) outcome = "invalid";
+        else if (kind === "positive") outcome = score.recall ? "hit" : "miss";
+        else if (kind === "negative") outcome = score.falsePositive ? "falsePositive" : "clean";
+        return [outcome, durationMs];
+      });
+    });
+    const qualified = index < qualifiedCount;
+    return {
+      name: config.name,
+      effort: report.effort,
+      harness: publicLabel(harnessLabel(report)),
+      date: report.createdAt.slice(0, 10), qualified,
+      evidence: qualified ? `evidence-qualified-${index}` : `evidence-below-${index - qualifiedCount}`,
+      score: percent(balancedReviewAccuracy(report, families), 2),
+      seconds: (displayedMetrics(report, families).meanDurationMs / 1000).toFixed(1),
+      results,
+    };
+  });
+  return JSON.stringify({ cases, models }).replaceAll("<", "\\u003c");
+}
+
 export function renderSite(
   manifest: LeaderboardManifest,
   configured: readonly Lane[],
-  canonical: FixtureClassifications,
+  canonical: SiteCatalog,
 ): string {
   validateManifest(manifest);
   const releaseVersion = readPackageVersion();
@@ -1000,14 +1044,18 @@ export function renderSite(
       report: config.report,
     })),
   ];
+  const plot = chart(qualified, disqualified, deploymentOperational ? undefined : deployment, positiveFamilies);
+  const data = latest.length >= 2
+    ? explorerData(canonical, [...qualified, ...disqualified], qualified.length, positiveFamilies)
+    : "";
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Needlefish benchmark: which model and review harness catches real pull-request defects without blocking clean changes?">
-<meta name="theme-color" content="#f5f7f3">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23071f2b' d='M8 8h48v48H8z'/%3E%3Cpath fill='%23bdebf1' d='M18 46V18h6l16 18V18h6v28h-6L24 28v18z'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#041226">
+<link rel="icon" href="./favicon.png" type="image/png">
 <meta property="og:title" content="Needlefish benchmark">
 <meta property="og:description" content="Which AI reviewer catches real pull-request bugs without blocking clean changes?">
 <meta property="og:type" content="website">
@@ -1017,31 +1065,78 @@ export function renderSite(
 <meta name="twitter:description" content="Which AI reviewer catches real pull-request bugs without blocking clean changes?">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/frankekn/needlefish/main/assets/banner.png">
 <title>Needlefish benchmark</title>
-<style>
-:root{color-scheme:light;--ink:#071f2b;--muted:#49636d;--paper:#f5f7f3;--white:#fff;--cyan:#bdebf1;--blue:#0c5670;--orange:#c44724;--line:#bfd0d2;--focus:#c44724;font-family:"Avenir Next","Segoe UI",sans-serif;font-synthesis:none}@font-face{font-family:Newsreader;src:url("./fonts/Newsreader.woff2") format("woff2");font-style:normal;font-weight:200 800;font-display:swap}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);background:var(--paper);line-height:1.55}::selection{background:var(--cyan);color:var(--ink)}a{color:var(--blue);text-underline-offset:.18em}a:hover{text-decoration-thickness:2px}a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:4px;border-radius:3px}.shell{width:min(1180px,calc(100% - 40px));margin:auto}.mast{min-height:min(88vh,860px);padding:28px 0 72px;background:var(--paper);color:var(--ink);position:relative;overflow:hidden}.mast:after{content:"";position:absolute;inset:auto 0 0;height:13px;background:var(--cyan)}nav{display:flex;align-items:center;justify-content:space-between;gap:24px;font-size:.9rem}.brand{color:var(--ink);font-weight:800;letter-spacing:.08em;text-decoration:none;text-transform:uppercase}.navlinks{display:flex;gap:20px;flex-wrap:wrap}.navlinks a{color:var(--blue);padding:6px 0}.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.7fr);gap:clamp(40px,8vw,110px);align-items:end;padding-top:clamp(80px,14vh,150px)}h1{font-family:Newsreader,Georgia,serif;font-size:clamp(3.4rem,9vw,6rem);font-weight:600;letter-spacing:-.04em;line-height:.86;max-width:8ch;margin:0}.lede{font-size:clamp(1.1rem,2vw,1.45rem);max-width:34ch;color:var(--muted);margin:28px 0 0}.dive-log{border-top:1px solid var(--ink);padding-top:20px}.dive-log strong{display:block;font:700 clamp(2rem,4vw,3.2rem)/1 ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums}.dive-log span{display:block;color:var(--muted);margin-top:8px}.trust{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);margin-top:72px;border:1px solid var(--line)}.trust div{background:var(--white);padding:18px}.trust b{display:block;font:700 1.35rem/1 ui-monospace,SFMono-Regular,monospace}.trust span{display:block;color:var(--muted);font-size:.82rem;margin-top:8px}.section{padding:88px 0}.section h2{font-family:Newsreader,Georgia,serif;font-size:clamp(2.2rem,5vw,4rem);font-weight:600;letter-spacing:-.035em;line-height:1;margin:0 0 18px}.intro{max-width:70ch;color:var(--muted);font-size:1.08rem;margin:0 0 36px}.decision{display:grid;grid-template-columns:1fr 2fr;gap:40px;padding:24px 0 46px;border-bottom:1px solid var(--line)}.decision strong{font-size:1rem;line-height:1.3;color:var(--ink)}.decision p{margin:0;font-size:1.2rem}.table-hint{display:none;color:var(--muted);font-size:.85rem;margin:0 0 10px}.table-wrap{overflow-x:auto;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);background:var(--white);scrollbar-color:var(--blue) #dce9e7;scrollbar-width:thin}.table-wrap::-webkit-scrollbar{height:10px}.table-wrap::-webkit-scrollbar-track{background:#dce9e7}.table-wrap::-webkit-scrollbar-thumb{background:var(--blue);border:2px solid #dce9e7;border-radius:8px}table{width:100%;border-collapse:collapse;min-width:560px;font-variant-numeric:tabular-nums}tbody th{min-width:11ch}th,td{padding:16px 13px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}thead th{font-size:.8rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);background:#edf2ef}tbody tr:last-child>*{border-bottom:0}.rank{font:700 1.15rem/1 ui-monospace,SFMono-Regular,monospace;color:var(--muted)}summary{cursor:pointer;font-weight:700;color:var(--ink)}summary .effort{font-size:.72rem;font-weight:400;color:var(--muted);margin-left:2px}details[open] summary{color:var(--blue)}.evidence{display:none}tbody tr:has(details[open])+.evidence{display:table-row}.evidence td{background:var(--white);padding:4px 20px 20px 60px}tbody tr:has(details[open])+.evidence td{animation:reveal .18s ease-out}@keyframes reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}.evidence dl{font-size:.9rem;margin:0}.evidence dl div{display:grid;grid-template-columns:110px 1fr;gap:8px;margin:5px 0}.metrics{display:flex;flex-wrap:wrap;gap:8px 26px;margin:16px 0;font-size:.9rem}.metrics b{color:var(--muted);font-weight:400;margin-right:6px}.metrics code{font-size:.85rem}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}.number{text-align:right}.strong{font-weight:800}.status{display:inline-block;padding:4px 9px;border-radius:999px;font-size:.74rem;font-weight:800;border:1px solid currentColor}.status-candidate{color:#8b3e24}.status-gate{color:var(--orange)}.legend{color:var(--muted);font-size:.9rem;margin:14px 0 0}.fn{text-decoration:none;font-weight:800}.plot{margin:48px 0 0;padding:28px;background:var(--white);border:1px solid var(--line)}.plot figcaption{font-size:1.2rem;line-height:1.2;font-weight:800}.plot svg{display:block;width:100%;margin-top:16px;overflow:visible}.plot svg text{font:600 12px "Avenir Next","Segoe UI",sans-serif;fill:var(--muted)}.plot .grid{stroke:var(--line);stroke-width:1}.plot .rule{stroke:var(--line);stroke-width:1}.plot .divider{stroke:var(--line);stroke-width:1;stroke-dasharray:2 5}.plot .track{fill:var(--paper)}.plot .bar{fill:var(--blue)}.plot .bar-first{fill:var(--orange)}.plot .bar-gate{fill:var(--white);stroke:var(--muted);stroke-width:1.5}.plot .whisk{stroke:var(--ink);stroke-width:1.5}.plot .whisk-gate{stroke:var(--muted)}.plot .lane-name{fill:var(--ink);font-size:12.5px;font-weight:700}.plot .lane-effort{font-family:ui-monospace,SFMono-Regular,monospace;font-size:10.5px;font-weight:400;fill:var(--muted)}.plot .dep{fill:#0c684f}.plot .gate-why{fill:var(--orange)}.plot .grp{fill:var(--muted);font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.plot .val{font-family:ui-monospace,SFMono-Regular,monospace;fill:var(--ink);font-size:12px;font-weight:700}.plot .val-ci{fill:var(--muted);font-weight:400}.plot p{color:var(--muted);font-size:.85rem;margin:10px 0 0}.blocked{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}.blocked li{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;padding:20px 0;border-bottom:1px solid var(--line)}.blocked code{font-size:.82rem}.blocked p{grid-column:2/-1;margin:0;color:var(--muted)}.method{display:grid;grid-template-columns:minmax(220px,.55fr) 1fr;gap:60px}.method h3{font-size:1rem;text-transform:uppercase;letter-spacing:.08em;margin:0 0 14px}.method p,.method li{max-width:72ch}.method ul{padding-left:1.2rem}.hashes{font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}footer{padding:34px 0 60px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:24px;color:var(--muted);font-size:.9rem}
-.status-deployed{color:#0c684f}
-.model-id{display:block;font-size:.74rem;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
-@media(max-width:760px){.shell{width:min(100% - 24px,1180px)}.mast{min-height:auto}.hero,.decision,.method{grid-template-columns:1fr}.hero{padding-top:72px}.trust{grid-template-columns:1fr 1fr}.section{padding:64px 0}.blocked li{grid-template-columns:1fr}.blocked p{grid-column:1}.navlinks{justify-content:flex-end;gap:12px}.table-hint{display:block}.plot{display:none}footer{flex-direction:column}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}tbody tr:has(details[open])+.evidence td{animation:none}}
-.skip{position:absolute;z-index:2;top:12px;left:12px;padding:10px 14px;background:var(--white);transform:translateY(-200%)}.skip:focus{transform:none}.table-wrap:focus-visible{outline:3px solid var(--focus);outline-offset:4px}#leaderboard:focus{outline:none}
-</style>
+<link rel="stylesheet" href="./site.css">
 </head>
-<body><!--
-THESIS: A public marine observation bulletin makes benchmark evidence the product and refuses marketing cards before results.
-OWN-WORLD: Deep-ocean ink, paper white, cyan data lines, orange exceptions, editorial serif headlines, plain sans copy, and monospace only for measurements.
-STORY: A visitor learns what Needlefish tests, sees the comparable lanes, understands blocked routes, and can inspect the evidence.
-FIRST VIEWPORT: A sparse mast pairs one oversized question with the protocol count; trust facts form the lower rail and the leaderboard follows immediately.
-FORM: Code-led leaderboard-first bulletin, selected from the ranked structural set; seed 6ba00010.
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
--->
+<body id="top">
 <a class="skip" href="#leaderboard">Skip to leaderboard</a>
-<header class="mast"><div class="shell"><nav aria-label="Primary"><a class="brand" href="${REPO_URL}">Needlefish</a><div class="navlinks"><a href="#leaderboard">Leaderboard</a><a href="#method">Method</a><a href="${REPO_URL}/tree/main/eval/results">Raw reports</a><a href="${REPO_URL}">Use Needlefish</a></div></nav><div class="hero"><div><h1>Which AI reviewer catches real bugs?</h1><p class="lede">Needlefish measures which model and review setup finds real pull-request defects without blocking clean changes. Every lane reviews the same guarded scenarios three times, and every score links to raw evidence.</p></div><div class="dive-log"><strong>${fixtureCount} × 3</strong><span>review scenarios × independent draws</span></div></div><div class="trust" aria-label="Benchmark trust facts"><div><b>${fixtureCount}</b><span>current fixtures</span></div><div><b>3</b><span>draws per lane</span></div><div><b>sealed</b><span>holdouts included</span></div><div><b>v${ANTICHEAT_VERSION}</b><span>anti-cheat generation</span></div></div></div></header>
-<main><section class="section" id="leaderboard" tabindex="-1"><div class="shell"><h2>Current leaderboard</h2><div class="decision"><strong>Current deployment</strong><p>${deployment ? deploymentOperational ? `${deploymentLabel} via ${escapeHtml(publicLabel(deployment.report.provider ?? ""))} has an operationally invalid report. Release ${escapeHtml(releaseVersion)} is blocked until the lane completes without provider or infrastructure failures.` : qualifies(deployment.report) ? `${deploymentLabel} via ${escapeHtml(publicLabel(deployment.report.provider ?? ""))} is deployed and passes the current qualification gates.` : `${deploymentLabel} via ${escapeHtml(publicLabel(deployment.report.provider ?? ""))} is deployed but fails a current qualification gate. Release ${escapeHtml(releaseVersion)} is blocked until this lane is re-qualified or a qualified replacement is selected.` : "No deployed lane is configured."}${candidateNote}</p></div>${laneTable(qualified, "Qualified model leaderboard", true, scored, positiveFamilies)}<p class="legend"><span class="status status-deployed">Deployed</span> <span class="status status-candidate">Candidate</span> <span class="status status-gate">Below gate</span></p>${chart(qualified, disqualified, positiveFamilies)}</div></section>
-${disqualified.length ? `<section class="section"><div class="shell"><h2>Below the gate</h2>${laneTable(disqualified, "Below-gate model lanes", false, scored, positiveFamilies)}</div></section>` : ""}
+<header class="mast">
+<nav class="shell" aria-label="Primary">
+<a class="brand" href="#top"><img src="./wordmark.png" width="544" height="79" alt="Needlefish"></a>
+<div class="navlinks"><a href="#leaderboard">Leaderboard</a><a href="#battle" hidden data-explore>Compare</a><a href="#atlas" hidden data-explore>Atlas</a><a href="#method">Method</a><a id="raw-link" href="${REPO_URL}/tree/main/eval/results">Raw reports</a></div>
+<a class="github" href="${REPO_URL}">GitHub <span aria-hidden="true">↗</span></a>
+</nav>
+<div class="ocean"><div class="shell hero">
+<div>
+<h1>Which AI reviewer<br> catches <span>real bugs?</span></h1>
+<p class="lede">Needlefish tests AI reviewers on the same pull requests. See who finds the defects and lets clean changes through.</p>
+<div class="ocean-filter" hidden data-explore><select id="ocean-model" aria-label="Filter the ocean by model"></select><span id="draw-count" aria-live="polite"></span></div></div>
+<img src="./needlefish.webp" width="1130" height="887" alt="" fetchpriority="high">
+</div>
+<div id="water" hidden data-explore>
+<canvas tabindex="0" role="slider" aria-label="Review draws. Use arrow keys to inspect, Enter to open the report." aria-valuemin="1" aria-valuenow="1" aria-valuemax="1"></canvas>
+<div class="shell readout"><div id="legend"></div><a id="sample">Inspect a dot</a></div>
+</div></div>
+<div class="rail"><div class="shell trust" aria-label="Benchmark trust facts">
+<span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><b>${fixtureCount}</b> fixtures</span>
+<span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 15-2l1 2m0-6v6h-6M20 14a8 8 0 0 1-15 2l-1-2m0 6v-6h6"/></svg><b>3</b> draws per fixture</span>
+<span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>Sealed holdouts</span>
+<span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 8 3v7q0 6-8 10-8-4-8-10V5zM8 12l3 3 5-6"/></svg>Anti-cheat v${ANTICHEAT_VERSION}</span>
+</div></div></header>
+<main><section class="section shell" id="leaderboard" tabindex="-1">
+<div class="heading"><div><h2>Current leaderboard</h2><p>Updated <time>${escapeHtml(manifest.updated)}</time> · <a href="#method">Statistical ties share a rank</a></p></div>
+${plot ? `<div class="switch" role="radiogroup" aria-label="Leaderboard view">
+<input type="radio" id="list" name="view" checked><label for="list"><svg aria-hidden="true" viewBox="0 0 18 18"><path d="M2 3h14v12H2zM2 7h14M2 11h14M7 3v12"/></svg>Table</label>
+<input type="radio" id="graph" name="view"><label for="graph"><svg aria-hidden="true" viewBox="0 0 18 18"><path d="M3 2v14h14M6 4h10M6 8h6M6 12h8"/></svg>Chart</label></div>` : ""}
+</div>
+${laneTable(qualified, "Qualified model leaderboard", true, scored, positiveFamilies)}
+${plot}
+<div class="decision"><strong>Current deployment</strong><p>${deployment ? deploymentOperational ? `${deploymentLabel} (${escapeHtml(publicLabel(deployment.report.provider ?? ""))}) has an operationally invalid report. Release ${escapeHtml(releaseVersion)} is blocked until the lane completes without provider or infrastructure failures.` : qualifies(deployment.report) ? `${deploymentLabel} (${escapeHtml(publicLabel(deployment.report.provider ?? ""))}) is deployed and passes the current qualification gates.` : `${deploymentLabel} (${escapeHtml(publicLabel(deployment.report.provider ?? ""))}) is deployed but fails a current qualification gate. Release ${escapeHtml(releaseVersion)} is blocked until this lane is re-qualified or a qualified replacement is selected.` : "No deployed lane is configured."}${candidateNote}</p></div></section>
+<section id="battle" class="section" hidden data-explore>
+<div class="shell">
+<h2>Model battle</h2>
+<p class="intro">Compare the latest scored runs on the same cases. A stable hit means the reviewer found the defect in all three draws.</p>
+<div class="duel">
+<div><label for="left">Model A</label><select id="left"></select></div>
+<div><label for="right">Model B</label><select id="right"></select></div>
+<div id="left-info"></div><div id="right-info"></div>
+</div>
+<div id="match" aria-live="polite"></div>
+<div id="comparison"></div>
+</div></section>
+<section id="atlas" class="section shell" hidden data-explore>
+<h2>Defect atlas</h2>
+<p class="intro">Each cell counts hits on a defect across three draws. Select a cell to see each outcome and review time. Sealed cases omit their names and languages.</p>
+<div class="filters">
+<label>Difficulty<select id="tier"><option value="">All tiers</option></select></label>
+<label>Changed files<select id="language"><option value="">All languages</option></select></label>
+<label>Defect class<select id="defect"><option value="">All classes</option></select></label>
+<label>Stable hits<select id="overlap"><option value="">Any outcome</option><option value="both">Both models</option><option value="a">Only A</option><option value="b">Only B</option><option value="neither">Neither model</option></select></label>
+<button id="reset" type="button">Reset</button>
+</div>
+<div class="atlas-head"><output id="case-count"></output><div id="key">Hits out of 3</div></div>
+<div id="inspection" aria-live="polite"></div>
+<div class="pagination"><span>Scroll across cases or use the arrow keys.</span>
+<button type="button" id="previous-cases" aria-label="Previous cases">←</button>
+<button type="button" id="next-cases" aria-label="Next cases">→</button></div>
+<div id="matrix"></div>
+</section>
+${disqualified.length ? `<section class="section"><div class="shell"><h2>Below the gate</h2><p class="intro">These scores missed a qualification threshold. Expand a model to see its results.</p>${laneTable(disqualified, "Below-gate model lanes", false, scored, positiveFamilies)}</div></section>` : ""}
 <section class="section"><div class="shell"><h2>Not run</h2><p class="intro">Unavailable routes are shown as blocked, never converted into a zero score.</p><ul class="blocked">${blockedRows(manifest.blocked)}</ul></div></section>
 ${notRanked.length ? `<section class="section"><div class="shell"><h2>Not ranked</h2><p class="intro">Exploratory, incompatible, compromised, or operationally invalid reports remain visible as evidence but never enter the leaderboard.</p><ul class="blocked">${excludedRows(notRanked)}</ul></div></section>` : ""}
-<section class="section" id="method"><div class="shell method"><div><h2>How to read it</h2><p class="hashes">Updated ${escapeHtml(manifest.updated)}<br>prompt ${escapeHtml(baseline.report.promptHash)}<br>fixtures ${escapeHtml(baseline.report.fixtureSetHash)}<br>scorer ${escapeHtml(baseline.report.scorerHash)}</p></div><div><h3>Balanced Review Accuracy</h3><p>Positive fixtures are averaged within the frozen families, then combined equally with clean-fixture specificity. Invalid output scores as a failed draw. A Tier-1 miss or positive-fixture noise above 0.12 removes a lane from the ranked table. The table shows the paired 95% intervals.</p><h3>Anchored recall</h3><p>A defect counts only when the finding matches the expected behavior and the expected file. Missing a Tier-1 defect removes the lane from the ranked table regardless of its average.</p><h3>False positives and noise</h3><p>Clean fixtures measure whether a reviewer blocks a change that should pass. Positive-fixture noise counts unrelated blocking findings on buggy changes.</p><h3>Integrity</h3><p>Every published lane includes sealed holdouts, a disposable HOME, a planted canary, full-transcript scanning, and post-run repository mutation checks. Harness, provider, and route labels are operator-attested report metadata. Provider failures are operational failures.</p><h3>Reproduce</h3><p>Read the <a href="${REPO_URL}/blob/main/eval/RESULTS.md">chronological experiment record</a>, inspect each raw report, or run the <a href="${REPO_URL}/tree/main/eval">evaluation harness</a>.</p></div></div></section></main>
-<footer class="shell"><span>Needlefish — strict local PR review.</span><span><a href="${REPO_URL}">Use Needlefish</a> · <a href="${REPO_URL}/blob/main/LICENSE">MIT License</a></span></footer>
+<section class="section" id="method"><div class="shell method"><div><h2>How to read it</h2><p class="hashes">Updated ${escapeHtml(manifest.updated)}<br>prompt ${escapeHtml(baseline.report.promptHash)}<br>fixtures ${escapeHtml(baseline.report.fixtureSetHash)}<br>scorer ${escapeHtml(baseline.report.scorerHash)}</p></div><div><h3>Balanced Review Accuracy</h3><p>Positive fixtures are averaged within the frozen families, then combined equally with clean-fixture specificity. Invalid output scores as a failed draw. The table shows 95% confidence intervals. Models share a rank when their scores are statistically tied with the highest score in their group.</p><h3>Anchored recall</h3><p>A defect counts only when the finding matches the expected behavior and the expected file. To qualify, a reviewer must catch at least 20 of 21 Tier-1 cases across the three draws, with at least two hits on every Tier-1 fixture.</p><h3>False positives and noise</h3><p>Clean fixtures measure whether a reviewer blocks a change that should pass. Positive-fixture noise counts unrelated blocking findings on buggy changes. An average above ${MAX_MEAN_NOISE_PER_POSITIVE} per positive review disqualifies a model.</p><h3>Integrity</h3><p>Every published lane includes sealed holdouts, a disposable HOME, a planted canary, full-transcript scanning, and post-run repository mutation checks. Harness, provider, and route labels are operator-attested report metadata. Provider failures are operational failures.</p><h3>Reproduce</h3><p>Read the <a href="${REPO_URL}/blob/main/eval/RESULTS.md">chronological experiment record</a>, inspect each raw report, or run the <a href="${REPO_URL}/tree/main/eval">evaluation harness</a>.</p></div></div></section></main>
+<footer class="shell"><a href="#top">Back to top ↑</a><span><a href="${REPO_URL}">Use Needlefish</a> · <a href="${REPO_URL}/blob/main/LICENSE">MIT License</a></span></footer>
+${data ? `<script type="application/json" id="observations">${data}</script>
+<script src="./explore.js" defer></script>` : ""}
 </body>
 </html>`;
 }
