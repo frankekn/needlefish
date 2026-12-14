@@ -202,22 +202,24 @@ Each model shows its latest scored run. The model ID is the value passed to the 
 
 **Ranked lanes.** **Deployed lane: DeepSeek V4.1 Flash (`deepseek-v4.1-flash-expires-on-0910` at `high` effort)** — the deployed lane recorded in the leaderboard; which lane actually runs is decided by workflow inputs and by any self-managed runner bundle. Bold marks the deployed lane and the best value in each column.
 
-| Rank | Model | Model ID | Harness | Effort | Balanced | 95% CI | Tier-1 | FP | Noise/review | Mean |
-| ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | [Claude Opus 5.5](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-11-21-public87-opus-x3.json) | `claude-opus-5-5` | Pi 1.6.0 | medium | **96.03%** | 92.8%–99.3% | 100% | 0.00% | 0.060 | 28s |
-| 1 | [DeepSeek V4.1 Flash](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-11-21-public87-deepseek-v4.1-flash-high-x3.json) | `deepseek-v4.1-flash` | Pi 1.6.0 | high | 95.93% | 92.9%–98.9% | 100% | 1.39% | 0.038 | 30s |
-| 1 | [Qwen 3.8 Flash](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-09-pi-qwen38-flash-max-x3.json) | `qwen3.8-flash` | Pi 0.85.1 | max | 95.54% | 92.4%–98.7% | 95% | 0.00% | 0.049 | 118s |
-| 1 | [Grok 4.6](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-06-grok-grok46-xhigh-x3.json) | `grok-4.6` | Grok CLI 1.0.13 | xhigh | 95.34% | 91.8%–98.8% | 100% | 1.39% | 0.011 | 230s |
-| 1 | [Grok 4.7](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-22-grok-47-high-x3.json) | `grok-4.7` | grok 1.0.40 | high | 95.34% | 91.9%–98.7% | 100% | 1.39% | 0.038 | 255s |
-| 1 | [Inkling 2 Mini](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-11-27-public87-inkling-2-mini-high-x3.json) | `inkling-2-mini` | Pi 1.6.1 | high | 95.34% | 92.2%–98.5% | 100% | 1.39% | 0.011 | 256s |
-| 1 | [GLM-5.3-Flash](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-09-pi-glm53-flash-max-x3.json) | `glm-5.3-flash` | Pi 0.85.1 | max | 95.24% | 91.9%–98.5% | 100% | 1.39% | 0.033 | 208s |
-| 1 | [Claude Sonnet 5.5](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-11-21-public87-sonnet-x3.json) | `claude-sonnet-5-5` | Pi 1.6.0 | high | 95.04% | 91.5%–98.5% | 100% | 0.00% | 0.011 | **22s** |
-| 9 | [Qwen4-35B-A3B](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-12-05-public87-qwen4-35b-a3b-high-x3.json) | `qwen4-35b-a3b` | Pi 1.8.0 | high | 92.86% | 88.9%–96.8% | 95% | 0.00% | 0.049 | 122s |
-| 9 | [GPT-5.6 Terra](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-09-pi-gpt56-terra-xhigh-x3.json) | `gpt-5.6-terra` | Pi 0.85.1 | xhigh | 91.37% | 86.3%–96.5% | 95% | 6.94% | 0.077 | 76s |
-| 9 | [DeepSeek V4 Flash Vision Exp](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-06-pi-cliproxy-deepseek-v4-flash-vision-exp-max-x3.json) | `deepseek/deepseek-v4-flash-vision-exp` | Pi 0.85.1 | max | 91.17% | 87.0%–95.4% | 95% | 1.39% | 0.022 | 116s |
-| 9 | [Muse Wonder 1.0](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-10-13-muse-code-wonder-1.0-high-ranked-x3.json) | `muse-wonder-1.0` | Muse Code 1.4.7 (1.4.7-R6101.1) | high | 90.67% | 84.1%–97.2% | 100% | 12.50% | 0.055 | 36s |
-| 9 | [GPT-6 Luna](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-23-codex-gpt6-luna-max-x3.json) | `gpt-6-luna` | Codex CLI 0.156.0 | max | 89.09% | 82.4%–95.8% | 95% | 6.94% | 0.087 | 129s |
-| 9 | [GPT-5.6 Sol](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-06-codex-gpt56-sol-medium-x3.json) | `gpt-5.6-sol` | Codex CLI 0.153.4 | medium | 88.29% | 81.0%–95.6% | 100% | 13.89% | 0.071 | 75s |
+Rank follows the unrounded balanced score. A new group starts when a paired comparison with the current group leader shows a significant difference at the 95% level.
+
+| Rank | Model | Model ID | Harness | Effort | Balanced | 95% CI | Group | Tier-1 | FP | Noise/review | Mean |
+| ---: | --- | --- | --- | --- | ---: | ---: | :---: | ---: | ---: | ---: | ---: |
+| 1 | [Claude Opus 5.5](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-11-21-public87-opus-x3.json) | `claude-opus-5-5` | Pi 1.6.0 | medium | **96.03%** | 92.8%–99.3% | A | 100% | 0.00% | 0.060 | 28s |
+| 2 | [DeepSeek V4.1 Flash](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-11-21-public87-deepseek-v4.1-flash-high-x3.json) | `deepseek-v4.1-flash` | Pi 1.6.0 | high | 95.93% | 92.9%–98.9% | A | 100% | 1.39% | 0.038 | 30s |
+| 3 | [Qwen 3.8 Flash](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-09-pi-qwen38-flash-max-x3.json) | `qwen3.8-flash` | Pi 0.85.1 | max | 95.54% | 92.4%–98.7% | A | 95% | 0.00% | 0.049 | 118s |
+| 4 | [Grok 4.6](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-06-grok-grok46-xhigh-x3.json) | `grok-4.6` | Grok CLI 1.0.13 | xhigh | 95.34% | 91.8%–98.8% | A | 100% | 1.39% | 0.011 | 230s |
+| 5 | [Grok 4.7](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-22-grok-47-high-x3.json) | `grok-4.7` | grok 1.0.40 | high | 95.34% | 91.9%–98.7% | A | 100% | 1.39% | 0.038 | 255s |
+| 6 | [Inkling 2 Mini](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-11-27-public87-inkling-2-mini-high-x3.json) | `inkling-2-mini` | Pi 1.6.1 | high | 95.34% | 92.2%–98.5% | A | 100% | 1.39% | 0.011 | 256s |
+| 7 | [GLM-5.3-Flash](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-09-pi-glm53-flash-max-x3.json) | `glm-5.3-flash` | Pi 0.85.1 | max | 95.24% | 91.9%–98.5% | A | 100% | 1.39% | 0.033 | 208s |
+| 8 | [Claude Sonnet 5.5](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-11-21-public87-sonnet-x3.json) | `claude-sonnet-5-5` | Pi 1.6.0 | high | 95.04% | 91.5%–98.5% | A | 100% | 0.00% | 0.011 | **22s** |
+| 9 | [Qwen4-35B-A3B](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-12-05-public87-qwen4-35b-a3b-high-x3.json) | `qwen4-35b-a3b` | Pi 1.8.0 | high | 92.86% | 88.9%–96.8% | B | 95% | 0.00% | 0.049 | 122s |
+| 10 | [GPT-5.6 Terra](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-09-pi-gpt56-terra-xhigh-x3.json) | `gpt-5.6-terra` | Pi 0.85.1 | xhigh | 91.37% | 86.3%–96.5% | B | 95% | 6.94% | 0.077 | 76s |
+| 11 | [DeepSeek V4 Flash Vision Exp](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-06-pi-cliproxy-deepseek-v4-flash-vision-exp-max-x3.json) | `deepseek/deepseek-v4-flash-vision-exp` | Pi 0.85.1 | max | 91.17% | 87.0%–95.4% | B | 95% | 1.39% | 0.022 | 116s |
+| 12 | [Muse Wonder 1.0](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-10-13-muse-code-wonder-1.0-high-ranked-x3.json) | `muse-wonder-1.0` | Muse Code 1.4.7 (1.4.7-R6101.1) | high | 90.67% | 84.1%–97.2% | B | 100% | 12.50% | 0.055 | 36s |
+| 13 | [GPT-6 Luna](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-23-codex-gpt6-luna-max-x3.json) | `gpt-6-luna` | Codex CLI 0.156.0 | max | 89.09% | 82.4%–95.8% | B | 95% | 6.94% | 0.087 | 129s |
+| 14 | [GPT-5.6 Sol](https://github.com/frankekn/needlefish/blob/main/eval/results/2026-09-06-codex-gpt56-sol-medium-x3.json) | `gpt-5.6-sol` | Codex CLI 0.153.4 | medium | 88.29% | 81.0%–95.6% | B | 100% | 13.89% | 0.071 | 75s |
 
 **Unranked lanes**, same run — the interim gate requires at least 20/21 Tier-1 successes, at least 2/3 on every fixture, and positive noise no higher than 0.12; a later x3 confirmation is recorded but does not restore the rank.
 

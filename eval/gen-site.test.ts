@@ -698,7 +698,7 @@ test("tierOneInterimGate allows one intermittent miss but rejects persistent mis
   assert.equal(tierOneInterimGate({ ...base, results: persistent }).passed, false);
 });
 
-test("renderSite labels a lane with one intermittent Tier-1 miss by its status, not as below gate", () => {
+test("renderSite gives tied qualified models separate ranks and keeps their group despite one intermittent Tier-1 miss", () => {
   const { manifest, lanes } = setup();
   const tierOneIds = Object.keys(report.fixtureTiers ?? {}).filter(
     (id) => report.fixtureTiers?.[id] === 1,
@@ -706,7 +706,7 @@ test("renderSite labels a lane with one intermittent Tier-1 miss by its status, 
   const missed = report.results.find((result) => result.fixtureId === tierOneIds[0]);
   assert.ok(missed);
   const changed = lanes.map((lane, index) => {
-    if (index !== 1) return lane;
+    if (index === 0) return lane;
     const results = lane.report.results.map((result) =>
       report.fixtureTiers?.[result.fixtureId] === 1
         ? { ...result, score: { ...result.score, recall: result !== missed } }
@@ -729,6 +729,8 @@ test("renderSite labels a lane with one intermittent Tier-1 miss by its status, 
   assert.ok(tierRecall(lane, 1) < 1);
   assert.equal(tierOneInterimGate(lane).passed, true);
   const html = renderSite(manifest, changed, canonical);
+  assert.deepEqual([...html.matchAll(/<td class="rank">([^<]+)<\/td>/g)].map(match => match[1]), ["1", "2", "—"]);
+  assert.deepEqual([...html.matchAll(/<td class="group">([^<]+)<\/td>/g)].map(match => match[1]), ["A", "A"]);
   const row = html
     .split("<tr")
     .find((candidate) => candidate.includes("Candidate A"));

@@ -7,6 +7,7 @@ import {
   qualifies,
   readLane,
   readManifest,
+  statisticalGroups,
   validateComparability,
   validateExcludedReportFiles,
 } from "./gen-site";
@@ -21,7 +22,6 @@ import {
   operationalFailures,
   publicLabel,
   scoreConfidenceInterval,
-  statisticalRanks,
   tierOneInterimGate,
   tierRecall,
   type FixtureClassifications,
@@ -195,13 +195,16 @@ export function renderBenchmarkBlock(
   const fpValues = rows.map((row) => row.falsePositiveRate);
   const noiseValues = rows.map((row) => row.noise);
   const meanValues = rows.map((row) => row.meanDurationMs);
-  const ranks = statisticalRanks(qualified, positiveFamilies);
+  const groups = statisticalGroups(qualified, positiveFamilies);
+  const ranking = zh
+    ? "名次依未四捨五入的 Balanced 分數排序。各組以首位模型為基準，配對比較的差異達統計顯著（95% 信賴水準）時另開新組。"
+    : "Rank follows the unrounded balanced score. A new group starts when a paired comparison with the current group leader shows a significant difference at the 95% level.";
   const rankedHeader = zh
-    ? "| 名次 | 模型 | 模型 ID | Harness | Effort | Balanced | 95% CI | Tier-1 | FP | Noise/review | 平均 |"
-    : "| Rank | Model | Model ID | Harness | Effort | Balanced | 95% CI | Tier-1 | FP | Noise/review | Mean |";
+    ? "| 名次 | 模型 | 模型 ID | Harness | Effort | Balanced | 95% CI | 統計組別 | Tier-1 | FP | Noise/review | 平均 |"
+    : "| Rank | Model | Model ID | Harness | Effort | Balanced | 95% CI | Group | Tier-1 | FP | Noise/review | Mean |";
   const rankedTable = [
     rankedHeader,
-    "| ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    "| ---: | --- | --- | --- | --- | ---: | ---: | :---: | ---: | ---: | ---: | ---: |",
     ...rows.map((row, index) => {
       const { config, report } = row.lane;
       const url = reportUrl(config.report);
@@ -213,13 +216,14 @@ export function renderBenchmarkBlock(
           : `[${config.name}](${url})`;
       const [lower, upper] = row.ci;
       const cells = [
-        String(ranks[index]),
+        String(index + 1),
         laneCell,
         `\`${publicLabel(report.model)}\``,
         publicLabel(harnessLabel(report)),
         report.effort,
         bold(`${(row.balanced * 100).toFixed(2)}%`, balancedValues, row.balanced, "max"),
         `${(lower * 100).toFixed(1)}%–${(upper * 100).toFixed(1)}%`,
+        groups[index],
         bold(`${(row.tierOne * 100).toFixed(0)}%`, tierOneValues, row.tierOne, "max"),
         bold(`${(row.falsePositiveRate * 100).toFixed(2)}%`, fpValues, row.falsePositiveRate, "min"),
         bold(row.noise.toFixed(3), noiseValues, row.noise, "min"),
@@ -239,7 +243,7 @@ export function renderBenchmarkBlock(
   const formula = zh
     ? "計分 v2：正例按凍結題族等權，負例等權；正例與負例各佔 50%。Tier-1、反作弊與 positive noise 仍是獨立門檻。"
     : "Scoring v2: positive fixtures are macro-averaged over the frozen families, negative fixtures remain equally weighted, and both sides count 50%. Tier-1, anti-cheat, and positive noise remain separate gates.";
-  const sections = [GENERATED_NOTE, provenance, formula, selection, rankedIntro, rankedTable, unrankedIntro];
+  const sections = [GENERATED_NOTE, provenance, formula, selection, rankedIntro, ranking, rankedTable, unrankedIntro];
   if (disqualified.length > 0) {
     const unrankedHeader = zh
       ? "| 模型 | 模型 ID | Harness | Effort | Balanced | 完整報告未過的門檻 |"

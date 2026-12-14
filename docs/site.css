@@ -81,7 +81,8 @@ table { width: 100%; border-collapse: collapse; text-align: left; border-top: 2p
 th, td { padding: 15px 14px; border-bottom: 1px solid var(--line) }
 thead { background: #f2f6fc; white-space: nowrap }
 thead th { padding-block: 13px }
-.fn { margin-left: 4px }
+.group { text-align: center }
+td.group { color: var(--blue); font: 600 .9rem var(--mono) }
 tbody { font-size: .94rem }
 .rank, .number, code { font-family: var(--mono) }
 .rank { text-align: center; width: 7%; color: var(--muted) }
@@ -192,8 +193,13 @@ footer { padding-block: 32px }
   thead th:first-child { width: 8% }
   thead th:nth-child(2) { width: 32% }
   thead th:nth-child(3) { width: 15% }
-  thead th:nth-child(4) { width: 15% }
+  thead th:nth-child(4) { width: 16% }
   thead th:nth-child(5) { width: 14% }
+  #leaderboard thead th:first-child { width: 7% }
+  #leaderboard thead th:nth-child(2) { width: 27% }
+  #leaderboard thead th:nth-child(3) { width: 14% }
+  #leaderboard thead th.group { width: 8% }
+  #leaderboard th:last-child, #leaderboard td:last-child:not([colspan]) { padding-left: 8px }
   tbody td { overflow-wrap: anywhere }
 }
 @media (max-width: 1000px) {
@@ -233,6 +239,9 @@ footer { padding-block: 32px }
   .status { font-size: .76rem }
   td:nth-child(3) { grid-column: 2 }
   td:last-child:not([colspan]) { grid-column: 2/-1 }
+  td.group { grid-area: 3/3; text-align: right; font-size: .76rem }
+  td.group::before { content: "Group " }
+  td.group + td:last-child { grid-area: 3/2 }
   .evidence dl { margin-top: 0 }
   .evidence dl div, .method, .decision, .blocked li { grid-template-columns: 1fr; gap: 6px }
   .method { gap: 32px }

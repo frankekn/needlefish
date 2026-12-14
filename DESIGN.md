@@ -180,7 +180,7 @@ Line icons pair with short labels on a navy strip. Vertical hairlines separate f
 
 ### Leaderboard
 
-A native radio group switches between table and chart when at least three scored models are available. The table opens by default. Each row shows rank, model, effort, harness, balanced score, interval, and status. A short bar reinforces the score.
+A native radio group switches between table and chart when at least three scored models are available. The table opens by default. Each qualified row shows its sequential rank, model, effort, harness, balanced score, interval, statistical group, and status. Letters group scores by paired comparisons against each group leader. Below-gate rows have no group or numeric rank. A short bar reinforces the score.
 
 ### Evidence Disclosure
 

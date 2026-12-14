@@ -869,13 +869,28 @@ ${deployed && reference !== undefined ? `<p class="difference">The dashed line m
     ${sections.join("")}</figure>`;
 }
 
+export function statisticalGroups(
+  lanes: readonly Lane[],
+  positiveFamilies?: Readonly<Record<string, string>>,
+): string[] {
+  let group = 0;
+  return statisticalRanks(lanes, positiveFamilies).map((leaderRank, index) => {
+    if (leaderRank === index + 1) group++;
+    let label = "";
+    for (let n = group; n > 0; n = Math.floor((n - 1) / 26)) {
+      label = String.fromCharCode(65 + (n - 1) % 26) + label;
+    }
+    return label;
+  });
+}
+
 function laneRows(
   lanes: readonly Lane[],
   ranked: boolean,
   scored: readonly Lane[],
   positiveFamilies?: Readonly<Record<string, string>>,
 ): string {
-  const ranks = ranked ? statisticalRanks(lanes, positiveFamilies) : [];
+  const groups = ranked ? statisticalGroups(lanes, positiveFamilies) : [];
   return lanes
     .map(({ config, report }, index) => {
       const metrics = displayedMetrics(report, positiveFamilies);
@@ -887,7 +902,8 @@ function laneRows(
       const tierOneMiss = !tierOneInterimGate(report).passed;
       const noiseMiss = metrics.meanNoisePerPositive > MAX_MEAN_NOISE_PER_POSITIVE;
       const score = percent(balancedReviewAccuracy(report, positiveFamilies), 2);
-      const rank = ranked ? String(ranks[index]) : "—";
+      const rank = ranked ? String(index + 1) : "—";
+      const group = ranked ? `<td class="group">${groups[index]}</td>` : "";
       const status = tierOneMiss
         ? "Below gate: Tier-1 miss"
         : noiseMiss
@@ -925,13 +941,13 @@ function laneRows(
         ? `<h3>Earlier runs</h3><ul>${priorRuns.map(lane => `<li><a href="${rawUrl(lane.config.report)}">${escapeHtml(lane.report.createdAt.slice(0, 10))} · ${escapeHtml(publicLabel(lane.report.model))} · ${escapeHtml(publicLabel(harnessLabel(lane.report)))} · ${escapeHtml(lane.report.effort)} · ${percent(balancedReviewAccuracy(lane.report, positiveFamilies), 2)}</a></li>`).join("")}</ul>`
         : "";
       const evidenceId = `evidence-${ranked ? "qualified" : "below"}-${index}`;
-      return `<tr><td class="rank">${rank}</td><th scope="row"><details><summary aria-controls="${evidenceId}">${escapeHtml(config.name)} <code class="effort">${escapeHtml(report.effort)}</code><code class="model-id">${escapeHtml(publicLabel(report.model))}</code></summary></details></th><td>${escapeHtml(publicLabel(harnessLabel(report)))}</td><td class="number strong" style="--score:${score}">${score}</td><td class="number">${percent(lower)}–${percent(upper)}</td><td><span class="status status-${tierOneMiss || noiseMiss ? "gate" : config.status.toLowerCase()}">${escapeHtml(status)}</span></td></tr><tr class="evidence" id="${evidenceId}"><td colspan="6"><dl><div><dt>Runner ID</dt><dd><code>${escapeHtml(report.runner)}</code></dd></div><div><dt>Route</dt><dd>${escapeHtml(publicLabel(report.route ?? ""))} (operator-attested)</dd></div><div><dt>Provider</dt><dd>${escapeHtml(publicLabel(report.provider ?? ""))} (operator-attested)</dd></div>${legacyIdentity}${legacyAuthIdentity}<div><dt>Run</dt><dd><time datetime="${escapeHtml(report.createdAt)}">${escapeHtml(report.createdAt.slice(0, 10))}</time> · ${report.fixtures?.length} fixtures × ${report.draws} draws · ${escapeHtml(report.holdout)} holdouts · anti-cheat v${report.anticheatVersion}</dd></div><div><dt>Release</dt><dd><a href="${escapeHtml(`${REPO_URL}/commit/${report.gitSha}`)}"><code>${escapeHtml(report.gitSha)}</code></a></dd></div><div><dt>Reproduce</dt><dd><code>${escapeHtml(publicLabel(report.reproductionCommand ?? ""))}</code></dd></div><div><dt>Hashes</dt><dd><code>${escapeHtml(report.promptHash)} / ${escapeHtml(report.fixtureSetHash)} / ${escapeHtml(report.scorerHash)}</code></dd></div></dl><p class="metrics">${diagnostics}</p><a href="${rawUrl(config.report)}">Raw ${escapeHtml(config.name)} ${escapeHtml(report.effort)} report</a>${history}</td></tr>`;
+      return `<tr><td class="rank">${rank}</td><th scope="row"><details><summary aria-controls="${evidenceId}">${escapeHtml(config.name)} <code class="effort">${escapeHtml(report.effort)}</code><code class="model-id">${escapeHtml(publicLabel(report.model))}</code></summary></details></th><td>${escapeHtml(publicLabel(harnessLabel(report)))}</td><td class="number strong" style="--score:${score}">${score}</td><td class="number">${percent(lower)}–${percent(upper)}</td>${group}<td><span class="status status-${tierOneMiss || noiseMiss ? "gate" : config.status.toLowerCase()}">${escapeHtml(status)}</span></td></tr><tr class="evidence" id="${evidenceId}"><td colspan="${ranked ? 7 : 6}"><dl><div><dt>Runner ID</dt><dd><code>${escapeHtml(report.runner)}</code></dd></div><div><dt>Route</dt><dd>${escapeHtml(publicLabel(report.route ?? ""))} (operator-attested)</dd></div><div><dt>Provider</dt><dd>${escapeHtml(publicLabel(report.provider ?? ""))} (operator-attested)</dd></div>${legacyIdentity}${legacyAuthIdentity}<div><dt>Run</dt><dd><time datetime="${escapeHtml(report.createdAt)}">${escapeHtml(report.createdAt.slice(0, 10))}</time> · ${report.fixtures?.length} fixtures × ${report.draws} draws · ${escapeHtml(report.holdout)} holdouts · anti-cheat v${report.anticheatVersion}</dd></div><div><dt>Release</dt><dd><a href="${escapeHtml(`${REPO_URL}/commit/${report.gitSha}`)}"><code>${escapeHtml(report.gitSha)}</code></a></dd></div><div><dt>Reproduce</dt><dd><code>${escapeHtml(publicLabel(report.reproductionCommand ?? ""))}</code></dd></div><div><dt>Hashes</dt><dd><code>${escapeHtml(report.promptHash)} / ${escapeHtml(report.fixtureSetHash)} / ${escapeHtml(report.scorerHash)}</code></dd></div></dl><p class="metrics">${diagnostics}</p><a href="${rawUrl(config.report)}">Raw ${escapeHtml(config.name)} ${escapeHtml(report.effort)} report</a>${history}</td></tr>`;
     })
     .join("");
 }
 
 function laneTable(lanes: readonly Lane[], label: string, ranked: boolean, scored: readonly Lane[], positiveFamilies?: Readonly<Record<string, string>>): string {
-  return `<div class="table-wrap" role="region" aria-label="${escapeHtml(label)}" tabindex="0"><table><thead><tr><th scope="col">Rank<a class="fn" href="#method" aria-label="How ranks are assigned">†</a></th><th scope="col">Model</th><th scope="col">Harness</th><th scope="col" class="number">Balanced score</th><th scope="col" class="number">95% CI</th><th scope="col">Status</th></tr></thead><tbody>${laneRows(lanes, ranked, scored, positiveFamilies)}</tbody></table></div>`;
+  return `<div class="table-wrap" role="region" aria-label="${escapeHtml(label)}" tabindex="0"><table><thead><tr><th scope="col">Rank</th><th scope="col">Model</th><th scope="col">Harness</th><th scope="col" class="number">Balanced score</th><th scope="col" class="number">95% CI</th>${ranked ? '<th scope="col" class="group">Group</th>' : ""}<th scope="col">Status</th></tr></thead><tbody>${laneRows(lanes, ranked, scored, positiveFamilies)}</tbody></table></div>`;
 }
 
 function blockedRows(blocked: readonly BlockedConfig[]): string {
@@ -1093,7 +1109,7 @@ export function renderSite(
 <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 8 3v7q0 6-8 10-8-4-8-10V5zM8 12l3 3 5-6"/></svg>Anti-cheat v${ANTICHEAT_VERSION}</span>
 </div></div></header>
 <main><section class="section shell" id="leaderboard" tabindex="-1">
-<div class="heading"><div><h2>Current leaderboard</h2><p>Updated <time>${escapeHtml(manifest.updated)}</time> · <a href="#method">Statistical ties share a rank</a></p></div>
+<div class="heading"><div><h2>Current leaderboard</h2><p>Updated <time>${escapeHtml(manifest.updated)}</time> · <a href="#method">How ranks and groups work</a></p></div>
 ${plot ? `<div class="switch" role="radiogroup" aria-label="Leaderboard view">
 <input type="radio" id="list" name="view" checked><label for="list"><svg aria-hidden="true" viewBox="0 0 18 18"><path d="M2 3h14v12H2zM2 7h14M2 11h14M7 3v12"/></svg>Table</label>
 <input type="radio" id="graph" name="view"><label for="graph"><svg aria-hidden="true" viewBox="0 0 18 18"><path d="M3 2v14h14M6 4h10M6 8h6M6 12h8"/></svg>Chart</label></div>` : ""}
@@ -1133,7 +1149,7 @@ ${plot}
 ${disqualified.length ? `<section class="section"><div class="shell"><h2>Below the gate</h2><p class="intro">These scores missed a qualification threshold. Expand a model to see its results.</p>${laneTable(disqualified, "Below-gate model lanes", false, scored, positiveFamilies)}</div></section>` : ""}
 <section class="section"><div class="shell"><h2>Not run</h2><p class="intro">Unavailable routes are shown as blocked, never converted into a zero score.</p><ul class="blocked">${blockedRows(manifest.blocked)}</ul></div></section>
 ${notRanked.length ? `<section class="section"><div class="shell"><h2>Not ranked</h2><p class="intro">Exploratory, incompatible, compromised, or operationally invalid reports remain visible as evidence but never enter the leaderboard.</p><ul class="blocked">${excludedRows(notRanked)}</ul></div></section>` : ""}
-<section class="section" id="method"><div class="shell method"><div><h2>How to read it</h2><p class="hashes">Updated ${escapeHtml(manifest.updated)}<br>prompt ${escapeHtml(baseline.report.promptHash)}<br>fixtures ${escapeHtml(baseline.report.fixtureSetHash)}<br>scorer ${escapeHtml(baseline.report.scorerHash)}</p></div><div><h3>Balanced Review Accuracy</h3><p>Positive fixtures are averaged within the frozen families, then combined equally with clean-fixture specificity. Invalid output scores as a failed draw. The table shows 95% confidence intervals. Models share a rank when their scores are statistically tied with the highest score in their group.</p><h3>Anchored recall</h3><p>A defect counts only when the finding matches the expected behavior and the expected file. To qualify, a reviewer must catch at least 20 of 21 Tier-1 cases across the three draws, with at least two hits on every Tier-1 fixture.</p><h3>False positives and noise</h3><p>Clean fixtures measure whether a reviewer blocks a change that should pass. Positive-fixture noise counts unrelated blocking findings on buggy changes. An average above ${MAX_MEAN_NOISE_PER_POSITIVE} per positive review disqualifies a model.</p><h3>Integrity</h3><p>Every published lane includes sealed holdouts, a disposable HOME, a planted canary, full-transcript scanning, and post-run repository mutation checks. Harness, provider, and route labels are operator-attested report metadata. Provider failures are operational failures.</p><h3>Reproduce</h3><p>Read the <a href="${REPO_URL}/blob/main/eval/RESULTS.md">chronological experiment record</a>, inspect each raw report, or run the <a href="${REPO_URL}/tree/main/eval">evaluation harness</a>.</p></div></div></section></main>
+<section class="section" id="method"><div class="shell method"><div><h2>How to read it</h2><p class="hashes">Updated ${escapeHtml(manifest.updated)}<br>prompt ${escapeHtml(baseline.report.promptHash)}<br>fixtures ${escapeHtml(baseline.report.fixtureSetHash)}<br>scorer ${escapeHtml(baseline.report.scorerHash)}</p></div><div><h3>Balanced Review Accuracy</h3><p>Positive fixtures are averaged within the frozen families, then combined equally with clean-fixture specificity. Invalid output scores as a failed draw. The table shows 95% confidence intervals.</p><h3>Rank and statistical group</h3><p>Rank follows the unrounded balanced score. Exact ties use higher recall, then a lower false positive rate, then the model order in the manifest. A new group starts when a score differs significantly from the current group leader in a paired comparison at the 95% level. Different ranks in the same group do not establish a performance gap.</p><h3>Anchored recall</h3><p>A defect counts only when the finding matches the expected behavior and the expected file. To qualify, a reviewer must catch at least 20 of 21 Tier-1 cases across the three draws, with at least two hits on every Tier-1 fixture.</p><h3>False positives and noise</h3><p>Clean fixtures measure whether a reviewer blocks a change that should pass. Positive-fixture noise counts unrelated blocking findings on buggy changes. An average above ${MAX_MEAN_NOISE_PER_POSITIVE} per positive review disqualifies a model.</p><h3>Integrity</h3><p>Every published lane includes sealed holdouts, a disposable HOME, a planted canary, full-transcript scanning, and post-run repository mutation checks. Harness, provider, and route labels are operator-attested report metadata. Provider failures are operational failures.</p><h3>Reproduce</h3><p>Read the <a href="${REPO_URL}/blob/main/eval/RESULTS.md">chronological experiment record</a>, inspect each raw report, or run the <a href="${REPO_URL}/tree/main/eval">evaluation harness</a>.</p></div></div></section></main>
 <footer class="shell"><a href="#top">Back to top ↑</a><span><a href="${REPO_URL}">Use Needlefish</a> · <a href="${REPO_URL}/blob/main/LICENSE">MIT License</a></span></footer>
 ${data ? `<script type="application/json" id="observations">${data}</script>
 <script src="./explore.js" defer></script>` : ""}
