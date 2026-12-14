@@ -2,6 +2,7 @@ node_modules/
 dist/
 artifacts/
 .needlefish/
+.wrangler/
 *.log
 AGENTS.local.md
 eval/reports/
