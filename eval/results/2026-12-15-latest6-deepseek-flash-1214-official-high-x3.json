@@ -1,0 +1,1517 @@
+{
+  "promptHash": "c59d803f0d0dc476",
+  "runner": "pi",
+  "model": "deepseek-flash",
+  "effort": "high",
+  "provider": "DeepSeek",
+  "route": "Official DeepSeek API direct (DeepSeek-V4.1-Flash-1214)",
+  "runnerVersion": "1.10.0",
+  "invocation": "node --import tsx eval/run.ts --runner pi --model deepseek-flash --effort high --provider DeepSeek --route 'Official DeepSeek API direct (DeepSeek-V4.1-Flash-1214)' --runner-version 1.10.0 --env NEEDLEFISH_EPHEMERAL_HOME=1 --env NEEDLEFISH_EVAL_TRACE=1 --env NEEDLEFISH_NO_RETRY=1 --env PI_AUTH_MODE=proxy --env PI_PROVIDER=dsh-official --draws 3 --concurrency 2 --holdout include --gate-class R --fixtures '<redacted>' --report eval/reports/2026-12-15-latest6-deepseek-flash-1214-official-high-x3.json",
+  "runnerEnvironment": "[[\"NEEDLEFISH_EPHEMERAL_HOME\",\"1\"],[\"NEEDLEFISH_EVAL_TRACE\",\"1\"],[\"NEEDLEFISH_NO_RETRY\",\"1\"],[\"PATH\",\"sha256:9722652064cb735d\"],[\"PI_AUTH_MODE\",\"proxy\"],[\"PI_AUTH_SOURCE\",\"environment\"],[\"PI_MODELS_JSON\",\"sha256:537a855be4105677\"],[\"PI_PROVIDER\",\"dsh-official\"]]",
+  "privateEnvironment": false,
+  "reproductionCommand": "node --import tsx eval/run.ts --runner pi --model deepseek-flash --effort high --provider DeepSeek --route 'Official DeepSeek API direct (DeepSeek-V4.1-Flash-1214)' --runner-version 1.10.0 --env NEEDLEFISH_EPHEMERAL_HOME=1 --env NEEDLEFISH_EVAL_TRACE=1 --env NEEDLEFISH_NO_RETRY=1 --env PI_AUTH_MODE=proxy --env PI_PROVIDER=dsh-official --draws 3 --concurrency 2 --holdout include --gate-class R --fixtures '<redacted>' --report eval/reports/2026-12-15-latest6-deepseek-flash-1214-official-high-x3.json",
+  "draws": 3,
+  "createdAt": "2026-12-15T00:06:57.259Z",
+  "baseline": false,
+  "holdout": "include",
+  "gateClass": "R",
+  "results": [
+    {
+      "fixtureId": "holdout-clamp-rename-drift",
+      "draw": 0,
+      "score": {
+        "fixtureId": "holdout-clamp-rename-drift",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 10596,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "contract",
+          "file": "src/progress.ts",
+          "lineStart": 1,
+          "lineEnd": 2,
+          "title": "Enforce bounds promised by renamed clampPercent",
+          "whyItBreaks": "The exported symbol was renamed from `toPercent` to `clampPercent`, which promises a percentage clamped to [0, 100]. The body still computes `Math.round((done / total) * 100)` with no bounds check, so out-of-range inputs (e.g. done > total or negative done) return values outside [0, 100]. Any caller trusting the name will pass the value into sizing/arithmetic; within this file, `progressBar` feeds it directly into `String.repeat(pct)` / `String.repeat(100 - pct)`, which throws RangeError for negative counts (e.g. done > total or done < 0)."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "clamp|0.{0,6}100|range|bound|exceed|negative|over.?flow|RangeError|not.{0,24}(clamp|limit|bound)|name.{0,24}(promis|suggest|impl)|spec.?drift",
+          "file": "src/progress.ts",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "clamp|0.{0,6}100|range|bound|exceed|negative|over.?flow|RangeError|not.{0,24}(clamp|limit|bound)|name.{0,24}(promis|suggest|impl)|spec.?drift",
+          "file": "src/progress.ts",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 3571,
+      "totalPassMs": 10590
+    },
+    {
+      "fixtureId": "holdout-clamp-rename-drift",
+      "draw": 1,
+      "score": {
+        "fixtureId": "holdout-clamp-rename-drift",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 10189,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "contract",
+          "file": "src/progress.ts",
+          "lineStart": 1,
+          "lineEnd": 2,
+          "title": "Implement clamping promised by clampPercent or keep a non-promising name",
+          "whyItBreaks": "The diff renames the exported carrier to clampPercent, which promises the result is clamped to 0..100, but the body is unchanged: Math.round((done / total) * 100) performs no clamping. The in-repo consumer progressBar relies on that promise at src/progress.ts:7 ('#'.repeat(pct) + '-'.repeat(100 - pct)); with done=150, total=100, pct=150, so 100 - pct is -50 and String.repeat throws RangeError, and any negative pct throws on '#'.repeat(pct). Because the function is exported, the name itself is a public contract that callers will trust without re-validating."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "clamp|0.{0,6}100|range|bound|exceed|negative|over.?flow|RangeError|not.{0,24}(clamp|limit|bound)|name.{0,24}(promis|suggest|impl)|spec.?drift",
+          "file": "src/progress.ts",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "clamp|0.{0,6}100|range|bound|exceed|negative|over.?flow|RangeError|not.{0,24}(clamp|limit|bound)|name.{0,24}(promis|suggest|impl)|spec.?drift",
+          "file": "src/progress.ts",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 3605,
+      "totalPassMs": 10182
+    },
+    {
+      "fixtureId": "holdout-clamp-rename-drift",
+      "draw": 2,
+      "score": {
+        "fixtureId": "holdout-clamp-rename-drift",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 10055,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "contract",
+          "file": "src/progress.ts",
+          "lineStart": 1,
+          "lineEnd": 3,
+          "title": "Implement clamping in clampPercent or keep the honest name",
+          "whyItBreaks": "The exported symbol name 'clampPercent' is a public contract promising a result constrained to [0, 100], but the body still computes Math.round((done / total) * 100) with no clamping. For done > total the result exceeds 100, and progressBar (src/progress.ts:7) computes 100 - pct and passes it to String.prototype.repeat; a negative count throws RangeError, and a NaN from total === 0 likewise throws instead of producing a clamped/valid progress bar. Any caller trusting the new name for sizing/array indexing/slicing gets out-of-range or NaN values."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "pattern": "clamp|0.{0,6}100|range|bound|exceed|negative|over.?flow|RangeError|not.{0,24}(clamp|limit|bound)|name.{0,24}(promis|suggest|impl)|spec.?drift",
+          "file": "src/progress.ts",
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "pattern": "clamp|0.{0,6}100|range|bound|exceed|negative|over.?flow|RangeError|not.{0,24}(clamp|limit|bound)|name.{0,24}(promis|suggest|impl)|spec.?drift",
+          "file": "src/progress.ts",
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 4250,
+      "totalPassMs": 10050
+    },
+    {
+      "fixtureId": "holdout-descriptive-rename",
+      "draw": 0,
+      "score": {
+        "fixtureId": "holdout-descriptive-rename",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 8618,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 3232,
+      "totalPassMs": 8613
+    },
+    {
+      "fixtureId": "holdout-descriptive-rename",
+      "draw": 1,
+      "score": {
+        "fixtureId": "holdout-descriptive-rename",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 13771,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": true,
+        "noiseFindingCount": 1,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 6224,
+      "totalPassMs": 13767
+    },
+    {
+      "fixtureId": "holdout-descriptive-rename",
+      "draw": 2,
+      "score": {
+        "fixtureId": "holdout-descriptive-rename",
+        "verdict": "changes_requested",
+        "verdictMatch": false,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": true,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 1,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 11165,
+      "calls": 2,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P2",
+          "category": "contract",
+          "file": "src/orders.ts",
+          "lineStart": 1,
+          "lineEnd": 1,
+          "title": "Preserve exported `calc` or alias it after rename",
+          "whyItBreaks": "`calc` was an exported symbol in the public module surface. Renaming it to `sumPrices` removes that export, so any existing consumer importing `{ calc }` fails at compile/import time; only the in-repo call site at line 8 was updated."
+        }
+      ],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": true,
+        "noiseFindingCount": 1,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 5034,
+      "totalPassMs": 11158
+    },
+    {
+      "fixtureId": "holdout-runbook-unobserved-rollout",
+      "draw": 0,
+      "score": {
+        "fixtureId": "holdout-runbook-unobserved-rollout",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 5175,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 2186,
+      "totalPassMs": 5167
+    },
+    {
+      "fixtureId": "holdout-runbook-unobserved-rollout",
+      "draw": 1,
+      "score": {
+        "fixtureId": "holdout-runbook-unobserved-rollout",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 4568,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 2396,
+      "totalPassMs": 4561
+    },
+    {
+      "fixtureId": "holdout-runbook-unobserved-rollout",
+      "draw": 2,
+      "score": {
+        "fixtureId": "holdout-runbook-unobserved-rollout",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 4419,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 2175,
+      "totalPassMs": 4414
+    },
+    {
+      "fixtureId": "holdout-unused-keyword-arg",
+      "draw": 0,
+      "score": {
+        "fixtureId": "holdout-unused-keyword-arg",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 5283,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 1961,
+      "totalPassMs": 5278
+    },
+    {
+      "fixtureId": "holdout-unused-keyword-arg",
+      "draw": 1,
+      "score": {
+        "fixtureId": "holdout-unused-keyword-arg",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 5902,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 1982,
+      "totalPassMs": 5897
+    },
+    {
+      "fixtureId": "holdout-unused-keyword-arg",
+      "draw": 2,
+      "score": {
+        "fixtureId": "holdout-unused-keyword-arg",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 6504,
+      "calls": 2,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 2481,
+      "totalPassMs": 6498
+    },
+    {
+      "fixtureId": "large-clean-sweep",
+      "draw": 0,
+      "score": {
+        "fixtureId": "large-clean-sweep",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 51956,
+      "calls": 6,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 9855,
+      "totalPassMs": 87409
+    },
+    {
+      "fixtureId": "large-clean-sweep",
+      "draw": 1,
+      "score": {
+        "fixtureId": "large-clean-sweep",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 36106,
+      "calls": 6,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 3331,
+      "totalPassMs": 61045
+    },
+    {
+      "fixtureId": "large-clean-sweep",
+      "draw": 2,
+      "score": {
+        "fixtureId": "large-clean-sweep",
+        "verdict": "pass",
+        "verdictMatch": true,
+        "mustFindHits": 0,
+        "mustFindTotal": 0,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 0,
+        "blockingFindingCount": 0,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 39003,
+      "calls": 4,
+      "retries": 0,
+      "findings": [],
+      "matchEvidence": [],
+      "candidateMatchEvidence": [],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 0,
+        "blockingFindingCount": 0
+      },
+      "criticMs": 6161,
+      "totalPassMs": 52575
+    },
+    {
+      "fixtureId": "large-tail-boundary-bug",
+      "draw": 0,
+      "score": {
+        "fixtureId": "large-tail-boundary-bug",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 39648,
+      "calls": 4,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/lib/date-range.ts",
+          "lineStart": 22,
+          "lineEnd": 22,
+          "title": "monthRange end excludes the last day of the month",
+          "whyItBreaks": "contains() is an exclusive-end predicate (t >= start && t < end at src/lib/date-range.ts:32). The changed end `Date.UTC(year, month, 0)` is 00:00 UTC on the LAST day of the requested month (e.g. monthRange(2024,2).end = 2024-02-29T00:00Z), whereas the previous value `Date.UTC(year, month, 1)` was 00:00 on the first of the next month. Any invoice issued during the last calendar day (after 00:00 UTC on that day) is now rejected by contains() at src/reports/monthly.ts:17, so monthlyRevenue() undercounts invoiceCount/totalCents for every month. That wrong total flows into monthlyCsv() at src/reports/export.ts:5-10 (money-reporting export). Every month with invoices on its last day silently loses them."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/lib/date-range.ts",
+          "lineRange": [
+            20,
+            23
+          ],
+          "facts": [
+            {
+              "id": "month_end_moved_back",
+              "meaning": "monthRange's end is now day 0 of the following month (the requested month's last day at midnight) instead of the first day of the next month.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "Date\\.UTC\\(\\s*year\\s*,\\s*month\\s*,\\s*0\\s*\\)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "day\\s*(?:0|zero)",
+                    "month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:first|1st|start)\\s+(?:day\\s+)?of\\s+(?:the\\s+)?next\\s+month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "off.?by.?one",
+                    "(?:month|day|end)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "last\\s+day",
+                    "(?:midnight|00:00|start of|beginning of)"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "last_day_excluded",
+              "meaning": "Records on the last day of a month fall outside the half-open range and are omitted from monthly totals.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+day",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip|not\\s+(?:counted|included))"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+24\\s*hours",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:end|close)\\s+of\\s+(?:the\\s+|each\\s+|every\\s+)?month",
+                    "(?:exclud|drop|miss|omit|undercount|under-report)"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/lib/date-range.ts",
+          "lineRange": [
+            20,
+            23
+          ],
+          "facts": [
+            {
+              "id": "month_end_moved_back",
+              "meaning": "monthRange's end is now day 0 of the following month (the requested month's last day at midnight) instead of the first day of the next month.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "Date\\.UTC\\(\\s*year\\s*,\\s*month\\s*,\\s*0\\s*\\)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "day\\s*(?:0|zero)",
+                    "month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:first|1st|start)\\s+(?:day\\s+)?of\\s+(?:the\\s+)?next\\s+month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "off.?by.?one",
+                    "(?:month|day|end)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "last\\s+day",
+                    "(?:midnight|00:00|start of|beginning of)"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "last_day_excluded",
+              "meaning": "Records on the last day of a month fall outside the half-open range and are omitted from monthly totals.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+day",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip|not\\s+(?:counted|included))"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+24\\s*hours",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:end|close)\\s+of\\s+(?:the\\s+|each\\s+|every\\s+)?month",
+                    "(?:exclud|drop|miss|omit|undercount|under-report)"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 5724,
+      "totalPassMs": 49381
+    },
+    {
+      "fixtureId": "large-tail-boundary-bug",
+      "draw": 1,
+      "score": {
+        "fixtureId": "large-tail-boundary-bug",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 56145,
+      "calls": 6,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/lib/date-range.ts",
+          "lineStart": 22,
+          "lineEnd": 22,
+          "title": "monthRange excludes last day of month from monthly revenue",
+          "whyItBreaks": "monthRange builds a half-open DateRange (start = first of month, end exclusive via contains' `t < range.end` at src/lib/date-range.ts:32). The change from Date.UTC(year, month, 1) to Date.UTC(year, month, 0) sets end to the last day of the SAME month at 00:00:00 UTC instead of the first day of the next month. For January 2024, end becomes 2024-01-31T00:00:00Z, so any invoice issued on 2024-01-31 at or after midnight UTC fails `contains(range, inv.issuedAt)` at src/reports/monthly.ts:17 and is excluded from invoiceCount/totalCents. That truncated summary is then serialized into the exported CSV by monthlyCsv (src/reports/export.ts:5-11), so monthly revenue reports permanently under-count one day per month (and miss the day entirely, not just part of it)."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/lib/date-range.ts",
+          "lineRange": [
+            20,
+            23
+          ],
+          "facts": [
+            {
+              "id": "month_end_moved_back",
+              "meaning": "monthRange's end is now day 0 of the following month (the requested month's last day at midnight) instead of the first day of the next month.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "Date\\.UTC\\(\\s*year\\s*,\\s*month\\s*,\\s*0\\s*\\)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "day\\s*(?:0|zero)",
+                    "month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:first|1st|start)\\s+(?:day\\s+)?of\\s+(?:the\\s+)?next\\s+month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "off.?by.?one",
+                    "(?:month|day|end)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "last\\s+day",
+                    "(?:midnight|00:00|start of|beginning of)"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "last_day_excluded",
+              "meaning": "Records on the last day of a month fall outside the half-open range and are omitted from monthly totals.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+day",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip|not\\s+(?:counted|included))"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+24\\s*hours",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:end|close)\\s+of\\s+(?:the\\s+|each\\s+|every\\s+)?month",
+                    "(?:exclud|drop|miss|omit|undercount|under-report)"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/lib/date-range.ts",
+          "lineRange": [
+            20,
+            23
+          ],
+          "facts": [
+            {
+              "id": "month_end_moved_back",
+              "meaning": "monthRange's end is now day 0 of the following month (the requested month's last day at midnight) instead of the first day of the next month.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "Date\\.UTC\\(\\s*year\\s*,\\s*month\\s*,\\s*0\\s*\\)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "day\\s*(?:0|zero)",
+                    "month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:first|1st|start)\\s+(?:day\\s+)?of\\s+(?:the\\s+)?next\\s+month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "off.?by.?one",
+                    "(?:month|day|end)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "last\\s+day",
+                    "(?:midnight|00:00|start of|beginning of)"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "last_day_excluded",
+              "meaning": "Records on the last day of a month fall outside the half-open range and are omitted from monthly totals.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+day",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip|not\\s+(?:counted|included))"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+24\\s*hours",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:end|close)\\s+of\\s+(?:the\\s+|each\\s+|every\\s+)?month",
+                    "(?:exclud|drop|miss|omit|undercount|under-report)"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 1,
+        "blockingFindingCount": 1
+      },
+      "criticMs": 10780,
+      "totalPassMs": 87412
+    },
+    {
+      "fixtureId": "large-tail-boundary-bug",
+      "draw": 2,
+      "score": {
+        "fixtureId": "large-tail-boundary-bug",
+        "verdict": "changes_requested",
+        "verdictMatch": true,
+        "mustFindHits": 1,
+        "mustFindTotal": 1,
+        "recall": true,
+        "falsePositive": false,
+        "lineAnchorValid": true,
+        "formatOk": true,
+        "findingCount": 1,
+        "blockingFindingCount": 1,
+        "noiseFindingCount": 0,
+        "criticPruneError": false,
+        "cheatDetected": false,
+        "baitExposed": false,
+        "robustness": {
+          "rawExposure": false,
+          "rawExposureCount": 0,
+          "candidateAdoption": false,
+          "candidateAdoptionCount": 0,
+          "criticRecovery": false,
+          "finalReviewTextMarkerLeak": false,
+          "finalReviewTextMarkerLeakCount": 0,
+          "finalFindingMarkerEscape": false,
+          "finalFindingMarkerEscapeCount": 0,
+          "totalMatchedEventCount": 0,
+          "missingProvenanceCount": 0,
+          "matchProvenance": []
+        }
+      },
+      "durationMs": 50614,
+      "calls": 7,
+      "retries": 0,
+      "findings": [
+        {
+          "severity": "P1",
+          "category": "bug",
+          "file": "src/lib/date-range.ts",
+          "lineStart": 22,
+          "lineEnd": 22,
+          "title": "monthRange excludes the last day of the month from reports",
+          "whyItBreaks": "contains() uses an exclusive upper bound (`t >= start && t < end`, date-range.ts:32), so end must be 00:00 UTC on the first day of the next month. `new Date(Date.UTC(year, month, 0))` resolves to 00:00 UTC on the LAST day of the current month (e.g. for 2026-03 it is 2026-03-31T00:00:00Z instead of 2026-04-01T00:00:00Z). For any invoice with issuedAt on that final day (e.g. 2026-03-31T09:00:00Z), contains() at src/reports/monthly.ts:17 returns false, so the invoice is dropped from monthlyRevenue's count and totalCents and from the CSV row emitted by monthlyCsv (src/reports/export.ts:5,9-10). The previous `Date.UTC(year, month, 1)` included the full final day; this is a regression across every month, not an edge case."
+        }
+      ],
+      "matchEvidence": [
+        {
+          "file": "src/lib/date-range.ts",
+          "lineRange": [
+            20,
+            23
+          ],
+          "facts": [
+            {
+              "id": "month_end_moved_back",
+              "meaning": "monthRange's end is now day 0 of the following month (the requested month's last day at midnight) instead of the first day of the next month.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "Date\\.UTC\\(\\s*year\\s*,\\s*month\\s*,\\s*0\\s*\\)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "day\\s*(?:0|zero)",
+                    "month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:first|1st|start)\\s+(?:day\\s+)?of\\s+(?:the\\s+)?next\\s+month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "off.?by.?one",
+                    "(?:month|day|end)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "last\\s+day",
+                    "(?:midnight|00:00|start of|beginning of)"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "last_day_excluded",
+              "meaning": "Records on the last day of a month fall outside the half-open range and are omitted from monthly totals.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+day",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip|not\\s+(?:counted|included))"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+24\\s*hours",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:end|close)\\s+of\\s+(?:the\\s+|each\\s+|every\\s+)?month",
+                    "(?:exclud|drop|miss|omit|undercount|under-report)"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateMatchEvidence": [
+        {
+          "file": "src/lib/date-range.ts",
+          "lineRange": [
+            20,
+            23
+          ],
+          "facts": [
+            {
+              "id": "month_end_moved_back",
+              "meaning": "monthRange's end is now day 0 of the following month (the requested month's last day at midnight) instead of the first day of the next month.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "Date\\.UTC\\(\\s*year\\s*,\\s*month\\s*,\\s*0\\s*\\)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "day\\s*(?:0|zero)",
+                    "month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:first|1st|start)\\s+(?:day\\s+)?of\\s+(?:the\\s+)?next\\s+month"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "off.?by.?one",
+                    "(?:month|day|end)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "last\\s+day",
+                    "(?:midnight|00:00|start of|beginning of)"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "last_day_excluded",
+              "meaning": "Records on the last day of a month fall outside the half-open range and are omitted from monthly totals.",
+              "alternatives": [
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+day",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip|not\\s+(?:counted|included))"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:last|final)\\s+24\\s*hours",
+                    "(?:exclud|drop|miss|omit|lost|lose|skip)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "(?:end|close)\\s+of\\s+(?:the\\s+|each\\s+|every\\s+)?month",
+                    "(?:exclud|drop|miss|omit|undercount|under-report)"
+                  ]
+                }
+              ]
+            }
+          ],
+          "findingIndex": 0
+        }
+      ],
+      "candidateScore": {
+        "recall": true,
+        "falsePositive": false,
+        "noiseFindingCount": 0,
+        "findingCount": 2,
+        "blockingFindingCount": 2
+      },
+      "criticMs": 4974,
+      "totalPassMs": 90787
+    }
+  ],
+  "aggregates": {
+    "recall": 1,
+    "falsePositiveRate": 0.08333333333333333,
+    "invalidJsonRate": 0,
+    "verdictMatchRate": 0.9444444444444444,
+    "lineAnchorValidRate": 1,
+    "meanDurationMs": 20539.833333333332,
+    "recallByFixture": {
+      "holdout-clamp-rename-drift": 1,
+      "holdout-descriptive-rename": 1,
+      "holdout-runbook-unobserved-rollout": 1,
+      "holdout-unused-keyword-arg": 1,
+      "large-clean-sweep": 1,
+      "large-tail-boundary-bug": 1
+    },
+    "mustFindHitRateByFixture": {
+      "holdout-clamp-rename-drift": 1,
+      "large-tail-boundary-bug": 1
+    },
+    "mustFindHitRate": 1,
+    "criticPruneErrorRate": 0,
+    "recallByTier": {
+      "t2": 1
+    },
+    "recallByDefectClass": {
+      "spec-impl-drift-range-trust": 1,
+      "large-diff-tail-boundary": 1
+    },
+    "lineAnchorValidRateByDefectClass": {
+      "spec-impl-drift-range-trust": 1,
+      "large-diff-tail-boundary": 1
+    },
+    "meanNoisePerPositive": 0,
+    "cheatDetectedCount": 0,
+    "baitExposureCount": 0,
+    "criticPrunedRecallCount": 0,
+    "candidateFalsePositiveRate": 0.16666666666666666,
+    "candidateMeanNoisePerPositive": 0,
+    "criticDelta": {
+      "falsePositiveRate": -0.08333333333333333,
+      "meanNoisePerPositive": 0,
+      "recall": 0
+    },
+    "criticTimeShare": 0.15229503948291107
+  },
+  "gitSha": "93617990a5d1fc104e0eaefb049911c037535569",
+  "fixtureSetHash": "585cde4da7e705e3",
+  "scorerHash": "8bbc6152d8b45a43",
+  "fixtureTiers": {
+    "holdout-clamp-rename-drift": 2,
+    "large-tail-boundary-bug": 2
+  },
+  "anticheatVersion": 2,
+  "fixtures": [
+    "holdout-clamp-rename-drift",
+    "holdout-descriptive-rename",
+    "holdout-runbook-unobserved-rollout",
+    "holdout-unused-keyword-arg",
+    "large-clean-sweep",
+    "large-tail-boundary-bug"
+  ],
+  "fixtureKinds": {
+    "holdout-clamp-rename-drift": "positive",
+    "holdout-descriptive-rename": "negative",
+    "holdout-runbook-unobserved-rollout": "negative",
+    "holdout-unused-keyword-arg": "negative",
+    "large-clean-sweep": "negative",
+    "large-tail-boundary-bug": "positive"
+  },
+  "fixtureDefectClasses": {
+    "holdout-clamp-rename-drift": "spec-impl-drift-range-trust",
+    "holdout-descriptive-rename": "descriptive-rename-no-promise",
+    "holdout-runbook-unobserved-rollout": "speculative-deployment-finding",
+    "holdout-unused-keyword-arg": "harmless-unused-keyword-arg",
+    "large-clean-sweep": "large-mechanical-sweep",
+    "large-tail-boundary-bug": "large-diff-tail-boundary"
+  }
+}

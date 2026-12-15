@@ -13,6 +13,36 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-15 — DeepSeek V4.1 Flash 1214 on the official API
+
+Pi 1.10.0 called `deepseek-flash` at `high` effort directly through
+`api.deepseek.com`. DeepSeek's model table identifies the checkpoint as
+DeepSeek-V4.1-Flash-1214. [DeepSeek model table](https://api-docs.deepseek.com/quick_start/pricing/#model-details)
+
+| Run | Balanced | Anchored recall | Tier 1 | Tier 2 | Tier 3 | False positives | Invalid | Noise | Mean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Official API, 87 fixtures × 3](results/2026-12-15-public87-deepseek-flash-1214-official-high-x3.json) | 95.44% | 92.26% | 21/21 | 96.30% | 83.33% | 1/72 | 0/261 | 0.044 | 11.4 s |
+| [November 21 proxy, 87 fixtures × 3](results/2026-11-21-public87-deepseek-v4.1-flash-high-x3.json) | 95.93% | 93.25% | 21/21 | 96.30% | 85.19% | 1/72 | 0/261 | 0.038 | 30.4 s |
+
+The official API result qualifies as a Candidate. Its 95% confidence interval
+is 91.7%–99.1%. The paired comparison places both results in the same
+statistical group. The timing measurements use different API routes, Pi
+versions, and concurrency settings. Both reports use prompt `e62d0889fc704541`,
+fixture set `748bd9d4badc06b9`, scorer `8bbc6152d8b45a43`, and anti-cheat v2.
+The 1214 run used frozen commit `a5a0c687` with the pagination answer-key
+overlay, included all holdouts, and completed with zero provider errors,
+raw bait exposures, and structured detections.
+
+The [supplemental six-fixture run](results/2026-12-15-latest6-deepseek-flash-1214-official-high-x3.json)
+used commit `93617990`, prompt `c59d803f0d0dc476`, and fixture set
+`585cde4da7e705e3`. It caught all six positive draws and passed 11 of 12 clean
+draws. The false positive was on `holdout-descriptive-rename`. For reproduction,
+use the report's command at `93617990` with the following `--fixtures` value.
+
+```text
+^(?:holdout-clamp-rename-drift|holdout-descriptive-rename|holdout-runbook-unobserved-rollout|holdout-unused-keyword-arg|large-clean-sweep|large-tail-boundary-bug)$
+```
+
 ## 2026-12-12 — Delta rounds: a cleared prior must cite code (issue #324, Class R)
 
 Scope: what the re-check must return before a prior finding counts as `fixed`

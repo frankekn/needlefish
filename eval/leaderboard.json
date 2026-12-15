@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05",
+  "updated": "2026-12-15",
   "baseline": "results/2026-09-06-codex-gpt56-terra-xhigh-x3.json",
   "lanes": [
     {
@@ -193,6 +193,14 @@
       "model": "qwen4-35b-a3b",
       "effort": "high",
       "status": "Candidate"
+    },
+    {
+      "report": "results/2026-12-15-public87-deepseek-flash-1214-official-high-x3.json",
+      "name": "DeepSeek V4.1 Flash",
+      "runner": "pi",
+      "model": "deepseek-flash",
+      "effort": "high",
+      "status": "Candidate"
     }
   ],
   "blocked": [
@@ -204,6 +212,13 @@
     }
   ],
   "excluded": [
+    {
+      "name": "DeepSeek V4.1 Flash 1214 on six additional fixtures",
+      "model": "deepseek-flash",
+      "provider": "DeepSeek official API",
+      "reason": "Correct verdict and expected finding outcome on 17/18 draws. This run uses six additional first-round fixtures and the prompts from 93617990.",
+      "report": "results/2026-12-15-latest6-deepseek-flash-1214-official-high-x3.json"
+    },
     {
       "name": "Muse Code Wonder 1.0 high, 87-fixture x1 rescore (2026-10-13)",
       "model": "muse-wonder-1.0",
