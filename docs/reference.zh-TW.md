@@ -394,7 +394,8 @@ runner 的 subprocess allowlist 內。`openai` runner 是 HTTP，在 process
   execpolicy rule、approval prompt 或 host sandbox 阻擋。Reasoning
   effort 預設為 `medium`；設 `CODEX_REASONING_EFFORT=high` 可恢復舊預
   設，`xhigh` 為最高 effort 模式。
-- **Claude Code：** `--dangerously-skip-permissions`、`--safe-mode` 與
+- **Claude Code：** `--dangerously-skip-permissions`、`--safe-mode`、
+  `--setting-sources user`（排除專案與本機設定）與
   `--no-session-persistence`。
 - **Grok：** `--always-approve --permission-mode bypassPermissions
   --no-plan --sandbox off`。

@@ -512,7 +512,8 @@ blank (values are trimmed):
   not blocked by execpolicy rules, approval prompts, or the host sandbox.
   Reasoning effort defaults to `medium`; set `CODEX_REASONING_EFFORT=high` to
   restore the old default, or `xhigh` for the highest-effort mode.
-- **Claude Code:** `--dangerously-skip-permissions`, `--safe-mode`, and
+- **Claude Code:** `--dangerously-skip-permissions`, `--safe-mode`,
+  `--setting-sources user` (excludes project and local settings), and
   `--no-session-persistence`.
 - **Grok:** `--always-approve --permission-mode bypassPermissions --no-plan
   --sandbox off`.
