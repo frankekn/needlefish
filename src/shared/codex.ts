@@ -1355,6 +1355,8 @@ async function runClaude(invocation: RunnerInvocation): Promise<RunnerResult> {
 		"text",
 		"--dangerously-skip-permissions",
 		"--safe-mode",
+		"--setting-sources",
+		"user",
 		"--no-session-persistence",
 	];
 	if (invocation.model) args.push("--model", invocation.model);

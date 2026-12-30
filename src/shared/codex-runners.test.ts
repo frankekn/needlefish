@@ -127,12 +127,14 @@ test("runCodex invokes claude without permission restrictions", async (t) => {
 	const args = readStringArray(argsPath);
 
 	assert.equal(output, '{"ok":true}');
-	assert.deepEqual(args.slice(0, 6), [
+	assert.deepEqual(args.slice(0, 8), [
 		"--print",
 		"--output-format",
 		"text",
 		"--dangerously-skip-permissions",
 		"--safe-mode",
+		"--setting-sources",
+		"user",
 		"--no-session-persistence",
 	]);
 	assert.equal(args.includes("prompt"), false);
