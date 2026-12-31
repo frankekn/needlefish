@@ -105,6 +105,7 @@ summary:hover::before, details[open] summary::before { background: var(--ink); c
 details[open] summary::before { content: "−" }
 .effort, .model-id, .blocked code { font-size: .77rem; font-weight: 400; color: var(--muted) }
 .hardware { display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 4px; background: #e7f0ff; color: var(--blue); font: 500 .72rem/1.4 var(--mono) }
+.precision { display: block; margin-top: 4px; font: 500 .72rem/1.4 var(--mono); color: var(--muted); max-width: 42ch; text-wrap: balance; overflow-wrap: anywhere }
 .effort { margin-left: 4px; background: #edf2fa; padding: 2px 6px; border-radius: 4px }
 .model-id { display: block; margin-top: 2px }
 .status { display: inline-flex; align-items: center; gap: 7px; font-size: .84rem; font-weight: 500; color: var(--muted) }

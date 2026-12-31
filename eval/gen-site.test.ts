@@ -280,6 +280,41 @@ test("renderSite splits mixed cloud and local deployments into independent ranke
   assert.match(cloudHtml, /Compare with Cloud One \(deployed\)/);
   assert.equal(localHtml.match(/class="track"/g)?.length, 3);
   assert.equal(cloudHtml.match(/class="track"/g)?.length, 3);
+  assert.doesNotMatch(html, /class="precision"|Checkpoint NVFP4|Weights NVFP4|Weights INT4/);
+  const reportPaths = [
+    "results/2026-11-27-public87-inkling-2-mini-high-x3.json",
+    "results/2026-12-05-public87-qwen4-35b-a3b-high-x3.json",
+    "results/2026-12-31-public87-hy4.1-flash-int4-high-x3.json",
+  ] as const;
+  const precisions = [
+    "Checkpoint NVFP4/MXFP8 · KV FP8",
+    "Weights NVFP4/MXFP8 · KV FP16",
+    "Weights INT4 · KV FP16 latent + FP32 RoPE",
+  ] as const;
+  const localIndexes = [5, 1, 3];
+  const precisionConfigs = configs.map((config, index) => {
+    const localIndex = localIndexes.indexOf(index);
+    return localIndex >= 0 ? { ...config, report: reportPaths[localIndex] } : config;
+  });
+  const precisionLanes = mixed.map((lane, index) => ({
+    ...lane,
+    config: precisionConfigs[index],
+    report: { ...lane.report, reproductionCommand: `node --import tsx eval/run.ts --runner codex --report eval/reports/${path.basename(precisionConfigs[index].report)}` },
+  }));
+  const precisionHtml = renderSite({ ...manifest, baseline: precisionConfigs[0].report, lanes: precisionConfigs }, precisionLanes, canonical);
+  const precisionLocalStart = precisionHtml.indexOf('id="local"');
+  const precisionCloudStart = precisionHtml.indexOf('id="cloud"');
+  const precisionBattleStart = precisionHtml.indexOf('<section id="battle"');
+  const precisionLocal = precisionHtml.slice(precisionLocalStart, precisionCloudStart);
+  const precisionCloud = precisionHtml.slice(precisionCloudStart, precisionBattleStart);
+  for (const precision of precisions) {
+    assert.equal(precisionLocal.split(`<code class="precision">${precision}</code>`).length - 1, 1);
+    assert.equal(precisionLocal.split(`<small>${qualifiedBase.effort ?? "test-effort"} · ${precision}</small>`).length - 1, 1);
+    assert.ok(!precisionCloud.includes(precision));
+  }
+  assert.equal(precisionLocal.match(/class="precision"/g)?.length, precisions.length);
+  assert.ok(precisionHtml.includes('/blob/main/eval/RESULTS.md'));
+  assert.match(precisionHtml, /TensorFold checkpoint spec/);
 });
 
 test("chart draws a cloud and a local board once three lanes exist", () => {
