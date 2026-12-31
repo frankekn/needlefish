@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15",
+  "updated": "2026-12-31",
   "baseline": "results/2026-09-06-codex-gpt56-terra-xhigh-x3.json",
   "lanes": [
     {
@@ -201,6 +201,14 @@
       "model": "deepseek-flash",
       "effort": "high",
       "status": "Candidate"
+    },
+    {
+      "report": "results/2026-12-31-public87-hy4.1-flash-int4-high-x3.json",
+      "name": "Tencent Hy4.1 Flash (INT4)",
+      "runner": "pi",
+      "model": "hy4.1-flash-int4",
+      "effort": "high",
+      "status": "Candidate"
     }
   ],
   "blocked": [
@@ -212,6 +220,13 @@
     }
   ],
   "excluded": [
+    {
+      "name": "Tencent Hy4.1 Flash (INT4) on six additional fixtures",
+      "model": "hy4.1-flash-int4",
+      "provider": "Local tinygrad 4x RX 9070 XT",
+      "reason": "Correct verdict and expected finding outcome on 18/18 draws (100% recall, 0% FP, 0% invalid). This run uses six additional first-round fixtures and the prompts from a56c529b.",
+      "report": "results/2026-12-31-latest6-hy4.1-flash-int4-high-x3.json"
+    },
     {
       "name": "DeepSeek V4.1 Flash 1214 on six additional fixtures",
       "model": "deepseek-flash",

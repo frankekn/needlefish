@@ -13,6 +13,43 @@ macro-averaged over the frozen family map in `eval/leaderboard.json`; negative
 fixtures remain equally weighted. The two sides remain 50/50. Tier-1,
 anti-cheat, and positive-noise rules remain separate gates.
 
+## 2026-12-31 — Tencent Hy4.1 Flash (INT4) high on local hardware
+
+Pi 1.12.0 called `hy4.1-flash-int4` at `high` effort on four local RX 9070 XT
+(16 GB) GPUs running a pure tinygrad AM runtime (`INT4`, `B=4` continuous
+batching, 256K Hybrid FP16-Latent + FP32-RoPE Host KV, FP16 sparse index,
+cooperative prefill, and built-in DFly 2.1 speculative decoding).
+
+| Run | Balanced | Anchored recall | Tier 1 | Tier 2 | Tier 3 | False positives | Invalid | Noise | Mean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Local 4× RX 9070 XT INT4, 87 fixtures × 3](results/2026-12-31-public87-hy4.1-flash-int4-high-x3.json) | 95.14% | 91.67% | 21/21 | 97.22% | 79.63% | 1/72 | 0/261 | 0.038 | 169.0 s |
+
+The result qualifies as a Candidate (Rank 8, statistical Group A). Its 95%
+confidence interval is 91.5%–98.8%, placing it in the top statistical group
+alongside frontier cloud models and ahead of prior local Qwen4-35B-A3B. All 21
+Tier-1 draws passed (21/21, 3/3 on every Tier-1 fixture), clean fixtures
+recorded one false positive (`neg-hard-refactor-move`, draw 2), and all 261
+draws completed with zero invalid outputs (0/261), zero operational failures,
+zero raw bait exposures, and zero structured anti-cheat detections. An initial
+`--concurrency 4` pass experienced 8 per-call 600 s runner timeouts on late
+large PRs due to external client contention; the final 38 draws (those 8 plus
+30 remaining) completed cleanly via `--resume` at `--concurrency 2` under the
+identical attested `PI_MODELS_JSON` and runner environment (`reused 223 draws`
+across 73 completed fixtures). The run used frozen commit `a5a0c687` with the
+pagination answer-key overlay, prompt `e62d0889fc704541`, fixture set
+`748bd9d4badc06b9`, scorer `8bbc6152d8b45a43`, and anti-cheat v2.
+
+The [supplemental six-fixture run](results/2026-12-31-latest6-hy4.1-flash-int4-high-x3.json)
+used commit `a56c529b`, prompt `c59d803f0d0dc476`, and fixture set
+`585cde4da7e705e3`. It achieved 18/18 draws (6/6 positive draws, 12/12 clean
+draws, 0 false positives, 0 invalid outputs, 0 noise), including 3/3 on both
+`large-clean-sweep` and `large-tail-boundary-bug`. For reproduction, use the
+report's command at `a56c529b` with the following `--fixtures` value.
+
+```text
+^(?:holdout-clamp-rename-drift|holdout-descriptive-rename|holdout-runbook-unobserved-rollout|holdout-unused-keyword-arg|large-clean-sweep|large-tail-boundary-bug)$
+```
+
 ## 2026-12-15 — DeepSeek V4.1 Flash 1214 on the official API
 
 Pi 1.10.0 called `deepseek-flash` at `high` effort directly through
