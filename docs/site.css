@@ -66,6 +66,12 @@ h2 { font-size: clamp(2.2rem,3.1vw,2.8rem); line-height: 1.04 }
 .heading, footer { justify-content: space-between; gap: 16px }
 .heading { margin-bottom: 26px }
 .heading p, .intro, .hashes { color: var(--muted); margin-top: 8px; font-size: .95rem }
+.heading-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px }
+.board-links { display: flex; gap: 8px }
+.board-links a { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--ink); border-radius: 999px; background: var(--ink); color: white; font-size: .82rem; font-weight: 600; text-decoration: none }
+.board-links a:hover { background: var(--blue); border-color: var(--blue); color: white }
+.board + .board { margin-top: 40px; padding-top: 30px; border-top: 1px solid var(--line) }
+.board > h3 { margin: 0 0 14px; font-size: clamp(1.35rem,2vw,1.75rem); letter-spacing: -.025em }
 .switch { border: 1px solid var(--line); border-radius: 8px; padding: 3px; position: relative }
 .switch input { position: absolute; opacity: 0; pointer-events: none }
 label { cursor: pointer; border-radius: 8px; padding: 9px 18px; font-size: .875rem; font-weight: 500; transition: background .18s, color .18s }
@@ -98,6 +104,8 @@ summary::before { content: "+"; position: absolute; left: 0; top: 2px; font: 18p
 summary:hover::before, details[open] summary::before { background: var(--ink); color: white }
 details[open] summary::before { content: "−" }
 .effort, .model-id, .blocked code { font-size: .77rem; font-weight: 400; color: var(--muted) }
+.hardware { display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 4px; background: #e7f0ff; color: var(--blue); font: 500 .72rem/1.4 var(--mono) }
+.precision { display: block; margin-top: 4px; font: 500 .72rem/1.4 var(--mono); color: var(--muted); max-width: 42ch; text-wrap: balance; overflow-wrap: anywhere }
 .effort { margin-left: 4px; background: #edf2fa; padding: 2px 6px; border-radius: 4px }
 .model-id { display: block; margin-top: 2px }
 .status { display: inline-flex; align-items: center; gap: 7px; font-size: .84rem; font-weight: 500; color: var(--muted) }
@@ -265,7 +273,12 @@ footer { padding-block: 32px }
   .trust svg { width: 17px; margin-right: 2px }
   .section { padding-block: 30px }
   .heading { gap: 12px; margin-bottom: 14px }
+  .heading-title { gap: 8px 10px }
   .heading p { font-size: .83rem; margin-top: 4px }
+  .board-links { gap: 6px }
+  .board-links a { padding: 5px 10px; font-size: .76rem }
+  .board + .board { margin-top: 28px; padding-top: 22px }
+  .board > h3 { margin-bottom: 10px }
   footer { flex-direction: column }
 }
 @media (prefers-reduced-motion: no-preference) {

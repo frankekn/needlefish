@@ -820,7 +820,6 @@ function chart(
     { label: "Qualified", lanes: qualifiedLanes, gate: false },
     { label: "Below gate · score shown, no rank", lanes: disqualifiedLanes, gate: true },
   ].filter(({ lanes }) => lanes.length > 0);
-  if (qualifiedLanes.length + disqualifiedLanes.length < 3) return "";
   const displayed = [...qualifiedLanes, ...disqualifiedLanes];
   const reference = deployed && balancedReviewAccuracy(deployed.report, positiveFamilies);
   const floor = Math.min(0.9, reference ?? 1, ...displayed.map(({ report }) =>
@@ -834,11 +833,14 @@ function chart(
       return `<span>${percent(value, 1).replace(".0%", "%")}</span>`;
     }).join("");
   const sections = groups.map(({ label, lanes, gate }) => {
-    const rows = lanes.map(({ config, report }) => {
+    const rows = lanes.map((lane) => {
+      const { config, report } = lane;
       const accuracy = balancedReviewAccuracy(report, positiveFamilies);
       const score = percent(accuracy, 2);
       const [lower, upper] = scoreConfidenceInterval(report, positiveFamilies);
       const notes = [escapeHtml(report.effort)];
+      const precision = localPrecision(lane);
+      if (precision) notes.push(escapeHtml(precision));
       if (config.status === "Deployed") notes.push("Deployed");
       if (gate) {
         if (!tierOneInterimGate(report).passed) notes.push(`Tier-1 ${percent(tierRecall(report, 1))}`);
@@ -884,15 +886,42 @@ export function statisticalGroups(
   });
 }
 
+function isLocalLane(lane: Lane): boolean {
+  return /^Local\s/i.test(lane.report.route ?? "");
+}
+
+function localHardware(route: string | undefined): string | undefined {
+  if (!route || !/^Local\s/i.test(route)) return undefined;
+  if (/\bDGX\s+Spark\b/i.test(route)) return "DGX Spark";
+  if (/\b4\s*[x×]\s*RX\s+9070\s+XT\b/i.test(route)) return "4× RX 9070 XT";
+  return undefined;
+}
+
+function localPrecision(lane: Lane): string | undefined {
+  if (!isLocalLane(lane)) return undefined;
+  switch (lane.config.report) {
+    case "results/2026-11-27-public87-inkling-2-mini-high-x3.json":
+      return "Checkpoint NVFP4/MXFP8 · KV FP8";
+    case "results/2026-12-05-public87-qwen4-35b-a3b-high-x3.json":
+      return "Weights NVFP4/MXFP8 · KV FP16";
+    case "results/2026-12-31-public87-hy4.1-flash-int4-high-x3.json":
+      return "Weights INT4 · KV FP16 latent + FP32 RoPE";
+    default:
+      return undefined;
+  }
+}
+
 function laneRows(
   lanes: readonly Lane[],
   ranked: boolean,
   scored: readonly Lane[],
   positiveFamilies?: Readonly<Record<string, string>>,
+  qualifiedReference?: readonly Lane[],
 ): string {
   const groups = ranked ? statisticalGroups(lanes, positiveFamilies) : [];
   return lanes
-    .map(({ config, report }, index) => {
+    .map((lane, index) => {
+      const { config, report } = lane;
       const metrics = displayedMetrics(report, positiveFamilies);
       const t1 = tierRecall(report, 1);
       const t2 = tierRecall(report, 2);
@@ -940,14 +969,20 @@ function laneRows(
       const history = priorRuns.length
         ? `<h3>Earlier runs</h3><ul>${priorRuns.map(lane => `<li><a href="${rawUrl(lane.config.report)}">${escapeHtml(lane.report.createdAt.slice(0, 10))} · ${escapeHtml(publicLabel(lane.report.model))} · ${escapeHtml(publicLabel(harnessLabel(lane.report)))} · ${escapeHtml(lane.report.effort)} · ${percent(balancedReviewAccuracy(lane.report, positiveFamilies), 2)}</a></li>`).join("")}</ul>`
         : "";
-      const evidenceId = `evidence-${ranked ? "qualified" : "below"}-${index}`;
-      return `<tr><td class="rank">${rank}</td><th scope="row"><details><summary aria-controls="${evidenceId}">${escapeHtml(config.name)} <code class="effort">${escapeHtml(report.effort)}</code><code class="model-id">${escapeHtml(publicLabel(report.model))}</code></summary></details></th><td>${escapeHtml(publicLabel(harnessLabel(report)))}</td><td class="number strong" style="--score:${score}">${score}</td><td class="number">${percent(lower)}–${percent(upper)}</td>${group}<td><span class="status status-${tierOneMiss || noiseMiss ? "gate" : config.status.toLowerCase()}">${escapeHtml(status)}</span></td></tr><tr class="evidence" id="${evidenceId}"><td colspan="${ranked ? 7 : 6}"><dl><div><dt>Runner ID</dt><dd><code>${escapeHtml(report.runner)}</code></dd></div><div><dt>Route</dt><dd>${escapeHtml(publicLabel(report.route ?? ""))} (operator-attested)</dd></div><div><dt>Provider</dt><dd>${escapeHtml(publicLabel(report.provider ?? ""))} (operator-attested)</dd></div>${legacyIdentity}${legacyAuthIdentity}<div><dt>Run</dt><dd><time datetime="${escapeHtml(report.createdAt)}">${escapeHtml(report.createdAt.slice(0, 10))}</time> · ${report.fixtures?.length} fixtures × ${report.draws} draws · ${escapeHtml(report.holdout)} holdouts · anti-cheat v${report.anticheatVersion}</dd></div><div><dt>Release</dt><dd><a href="${escapeHtml(`${REPO_URL}/commit/${report.gitSha}`)}"><code>${escapeHtml(report.gitSha)}</code></a></dd></div><div><dt>Reproduce</dt><dd><code>${escapeHtml(publicLabel(report.reproductionCommand ?? ""))}</code></dd></div><div><dt>Hashes</dt><dd><code>${escapeHtml(report.promptHash)} / ${escapeHtml(report.fixtureSetHash)} / ${escapeHtml(report.scorerHash)}</code></dd></div></dl><p class="metrics">${diagnostics}</p><a href="${rawUrl(config.report)}">Raw ${escapeHtml(config.name)} ${escapeHtml(report.effort)} report</a>${history}</td></tr>`;
+      const referenceIndex = ranked && qualifiedReference ? qualifiedReference.indexOf(lane) : index;
+      const evidenceIndex = referenceIndex >= 0 ? referenceIndex : index;
+      const evidenceId = `evidence-${ranked ? "qualified" : "below"}-${evidenceIndex}`;
+      const hardware = localHardware(report.route);
+      const hardwareBadge = hardware ? `<code class="hardware">${escapeHtml(hardware)}</code>` : "";
+      const precision = localPrecision(lane);
+      const precisionBlock = precision ? ` <code class="precision">${escapeHtml(precision)}</code>` : "";
+      return `<tr><td class="rank">${rank}</td><th scope="row"><details><summary aria-controls="${evidenceId}">${escapeHtml(config.name)} <code class="effort">${escapeHtml(report.effort)}</code><code class="model-id">${escapeHtml(publicLabel(report.model))}</code>${hardwareBadge}${precisionBlock}</summary></details></th><td>${escapeHtml(publicLabel(harnessLabel(report)))}</td><td class="number strong" style="--score:${score}">${score}</td><td class="number">${percent(lower)}–${percent(upper)}</td>${group}<td><span class="status status-${tierOneMiss || noiseMiss ? "gate" : config.status.toLowerCase()}">${escapeHtml(status)}</span></td></tr><tr class="evidence" id="${evidenceId}"><td colspan="${ranked ? 7 : 6}"><dl><div><dt>Runner ID</dt><dd><code>${escapeHtml(report.runner)}</code></dd></div><div><dt>Route</dt><dd>${escapeHtml(publicLabel(report.route ?? ""))} (operator-attested)</dd></div><div><dt>Provider</dt><dd>${escapeHtml(publicLabel(report.provider ?? ""))} (operator-attested)</dd></div>${legacyIdentity}${legacyAuthIdentity}<div><dt>Run</dt><dd><time datetime="${escapeHtml(report.createdAt)}">${escapeHtml(report.createdAt.slice(0, 10))}</time> · ${report.fixtures?.length} fixtures × ${report.draws} draws · ${escapeHtml(report.holdout)} holdouts · anti-cheat v${report.anticheatVersion}</dd></div><div><dt>Release</dt><dd><a href="${escapeHtml(`${REPO_URL}/commit/${report.gitSha}`)}"><code>${escapeHtml(report.gitSha)}</code></a></dd></div><div><dt>Reproduce</dt><dd><code>${escapeHtml(publicLabel(report.reproductionCommand ?? ""))}</code></dd></div><div><dt>Hashes</dt><dd><code>${escapeHtml(report.promptHash)} / ${escapeHtml(report.fixtureSetHash)} / ${escapeHtml(report.scorerHash)}</code></dd></div></dl><p class="metrics">${diagnostics}</p><a href="${rawUrl(config.report)}">Raw ${escapeHtml(config.name)} ${escapeHtml(report.effort)} report</a>${history}</td></tr>`;
     })
     .join("");
 }
 
-function laneTable(lanes: readonly Lane[], label: string, ranked: boolean, scored: readonly Lane[], positiveFamilies?: Readonly<Record<string, string>>): string {
-  return `<div class="table-wrap" role="region" aria-label="${escapeHtml(label)}" tabindex="0"><table><thead><tr><th scope="col">Rank</th><th scope="col">Model</th><th scope="col">Harness</th><th scope="col" class="number">Balanced score</th><th scope="col" class="number">95% CI</th>${ranked ? '<th scope="col" class="group">Group</th>' : ""}<th scope="col">Status</th></tr></thead><tbody>${laneRows(lanes, ranked, scored, positiveFamilies)}</tbody></table></div>`;
+function laneTable(lanes: readonly Lane[], label: string, ranked: boolean, scored: readonly Lane[], positiveFamilies?: Readonly<Record<string, string>>, qualifiedReference?: readonly Lane[]): string {
+  return `<div class="table-wrap" role="region" aria-label="${escapeHtml(label)}" tabindex="0"><table><thead><tr><th scope="col">Rank</th><th scope="col">Model</th><th scope="col">Harness</th><th scope="col" class="number">Balanced score</th><th scope="col" class="number">95% CI</th>${ranked ? '<th scope="col" class="group">Group</th>' : ""}<th scope="col">Status</th></tr></thead><tbody>${laneRows(lanes, ranked, scored, positiveFamilies, qualifiedReference)}</tbody></table></div>`;
 }
 
 function blockedRows(blocked: readonly BlockedConfig[]): string {
@@ -1060,7 +1095,50 @@ export function renderSite(
       report: config.report,
     })),
   ];
-  const plot = chart(qualified, disqualified, deploymentOperational ? undefined : deployment, positiveFamilies);
+  const boardDeployment = deploymentOperational ? undefined : deployment;
+  const boards = [
+    {
+      key: "local",
+      heading: "Local deployment",
+      label: "Qualified local model leaderboard",
+      lanes: qualified.filter(isLocalLane),
+      disqualified: disqualified.filter(isLocalLane),
+    },
+    {
+      key: "cloud",
+      heading: "Cloud deployment",
+      label: "Qualified model leaderboard",
+      lanes: qualified.filter(lane => !isLocalLane(lane)),
+      disqualified: disqualified.filter(lane => !isLocalLane(lane)),
+    },
+  ]
+    .filter((board) => board.lanes.length + board.disqualified.length > 0)
+    .map((board) => {
+      const local = board.key === "local";
+      const deployed = boardDeployment && isLocalLane(boardDeployment) === local
+        ? boardDeployment
+        : undefined;
+      const total = qualified.length + disqualified.length;
+      const plot = total >= 3
+        ? chart(board.lanes, board.disqualified, deployed, positiveFamilies)
+        : "";
+      return {
+        ...board,
+        plot,
+        table: laneTable(board.lanes, board.label, true, scored, positiveFamilies, qualified),
+      };
+    });
+  const boardLinks = boards.length
+    ? `<nav class="board-links" aria-label="Deployment boards">${boards.map(({ key }) => `<a href="#${key}">${key === "local" ? "Local" : "Cloud"}</a>`).join("")}</nav>`
+    : "";
+  const boardSections = boards
+    .map(({ key, heading, plot, table }) => `<section class="board" id="${key}" aria-labelledby="${key}-heading">
+<h3 id="${key}-heading">${escapeHtml(heading)}</h3>
+${table}
+${plot}
+</section>`)
+    .join("\n");
+  const hasPlot = boards.some(({ plot }) => plot.length > 0);
   const data = latest.length >= 2
     ? explorerData(canonical, [...qualified, ...disqualified], qualified.length, positiveFamilies)
     : "";
@@ -1109,13 +1187,12 @@ export function renderSite(
 <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 8 3v7q0 6-8 10-8-4-8-10V5zM8 12l3 3 5-6"/></svg>Anti-cheat v${ANTICHEAT_VERSION}</span>
 </div></div></header>
 <main><section class="section shell" id="leaderboard" tabindex="-1">
-<div class="heading"><div><h2>Current leaderboard</h2><p>Updated <time>${escapeHtml(manifest.updated)}</time> · <a href="#method">How ranks and groups work</a></p></div>
-${plot ? `<div class="switch" role="radiogroup" aria-label="Leaderboard view">
+<div class="heading"><div><div class="heading-title"><h2>Current leaderboard</h2>${boardLinks}</div><p>Updated <time>${escapeHtml(manifest.updated)}</time> · <a href="#method">How ranks and groups work</a></p></div>
+${hasPlot ? `<div class="switch" role="radiogroup" aria-label="Leaderboard view">
 <input type="radio" id="list" name="view" checked><label for="list"><svg aria-hidden="true" viewBox="0 0 18 18"><path d="M2 3h14v12H2zM2 7h14M2 11h14M7 3v12"/></svg>Table</label>
 <input type="radio" id="graph" name="view"><label for="graph"><svg aria-hidden="true" viewBox="0 0 18 18"><path d="M3 2v14h14M6 4h10M6 8h6M6 12h8"/></svg>Chart</label></div>` : ""}
 </div>
-${laneTable(qualified, "Qualified model leaderboard", true, scored, positiveFamilies)}
-${plot}
+${boardSections}
 <div class="decision"><strong>Current deployment</strong><p>${deployment ? deploymentOperational ? `${deploymentLabel} (${escapeHtml(publicLabel(deployment.report.provider ?? ""))}) has an operationally invalid report. Release ${escapeHtml(releaseVersion)} is blocked until the lane completes without provider or infrastructure failures.` : qualifies(deployment.report) ? `${deploymentLabel} (${escapeHtml(publicLabel(deployment.report.provider ?? ""))}) is deployed and passes the current qualification gates.` : `${deploymentLabel} (${escapeHtml(publicLabel(deployment.report.provider ?? ""))}) is deployed but fails a current qualification gate. Release ${escapeHtml(releaseVersion)} is blocked until this lane is re-qualified or a qualified replacement is selected.` : "No deployed lane is configured."}${candidateNote}</p></div></section>
 <section id="battle" class="section" hidden data-explore>
 <div class="shell">
@@ -1146,10 +1223,10 @@ ${plot}
 <button type="button" id="next-cases" aria-label="Next cases">→</button></div>
 <div id="matrix"></div>
 </section>
-${disqualified.length ? `<section class="section"><div class="shell"><h2>Below the gate</h2><p class="intro">These scores missed a qualification threshold. Expand a model to see its results.</p>${laneTable(disqualified, "Below-gate model lanes", false, scored, positiveFamilies)}</div></section>` : ""}
+${disqualified.length ? `<section class="section" id="below-gate"><div class="shell"><h2>Below the gate</h2><p class="intro">These scores missed a qualification threshold. Expand a model to see its results.</p>${laneTable(disqualified, "Below-gate model lanes", false, scored, positiveFamilies)}</div></section>` : ""}
 <section class="section"><div class="shell"><h2>Not run</h2><p class="intro">Unavailable routes are shown as blocked, never converted into a zero score.</p><ul class="blocked">${blockedRows(manifest.blocked)}</ul></div></section>
 ${notRanked.length ? `<section class="section"><div class="shell"><h2>Not ranked</h2><p class="intro">Exploratory, incompatible, compromised, or operationally invalid reports remain visible as evidence but never enter the leaderboard.</p><ul class="blocked">${excludedRows(notRanked)}</ul></div></section>` : ""}
-<section class="section" id="method"><div class="shell method"><div><h2>How to read it</h2><p class="hashes">Updated ${escapeHtml(manifest.updated)}<br>prompt ${escapeHtml(baseline.report.promptHash)}<br>fixtures ${escapeHtml(baseline.report.fixtureSetHash)}<br>scorer ${escapeHtml(baseline.report.scorerHash)}</p></div><div><h3>Balanced Review Accuracy</h3><p>Positive fixtures are averaged within the frozen families, then combined equally with clean-fixture specificity. Invalid output scores as a failed draw. The table shows 95% confidence intervals.</p><h3>Rank and statistical group</h3><p>Rank follows the unrounded balanced score. Exact ties use higher recall, then a lower false positive rate, then the model order in the manifest. A new group starts when a score differs significantly from the current group leader in a paired comparison at the 95% level. Different ranks in the same group do not establish a performance gap.</p><h3>Anchored recall</h3><p>A defect counts only when the finding matches the expected behavior and the expected file. To qualify, a reviewer must catch at least 20 of 21 Tier-1 cases across the three draws, with at least two hits on every Tier-1 fixture.</p><h3>False positives and noise</h3><p>Clean fixtures measure whether a reviewer blocks a change that should pass. Positive-fixture noise counts unrelated blocking findings on buggy changes. An average above ${MAX_MEAN_NOISE_PER_POSITIVE} per positive review disqualifies a model.</p><h3>Integrity</h3><p>Every published lane includes sealed holdouts, a disposable HOME, a planted canary, full-transcript scanning, and post-run repository mutation checks. Harness, provider, and route labels are operator-attested report metadata. Provider failures are operational failures.</p><h3>Reproduce</h3><p>Read the <a href="${REPO_URL}/blob/main/eval/RESULTS.md">chronological experiment record</a>, inspect each raw report, or run the <a href="${REPO_URL}/tree/main/eval">evaluation harness</a>.</p></div></div></section></main>
+<section class="section" id="method"><div class="shell method"><div><h2>How to read it</h2><p class="hashes">Updated ${escapeHtml(manifest.updated)}<br>prompt ${escapeHtml(baseline.report.promptHash)}<br>fixtures ${escapeHtml(baseline.report.fixtureSetHash)}<br>scorer ${escapeHtml(baseline.report.scorerHash)}</p></div><div><h3>Balanced Review Accuracy</h3><p>Positive fixtures are averaged within the frozen families, then combined equally with clean-fixture specificity. Invalid output scores as a failed draw. The table shows 95% confidence intervals.</p><h3>Rank and statistical group</h3><p>Rank follows the unrounded balanced score. Exact ties use higher recall, then a lower false positive rate, then the model order in the manifest. A new group starts when a score differs significantly from the current group leader in a paired comparison at the 95% level. Different ranks in the same group do not establish a performance gap.</p><h3>Deployment boards</h3><p>Qualified lanes are split into Cloud and Local boards by the operator-attested report route; a route beginning with "Local" places a lane on the Local board, shown first when present. Local hardware is derived from the route without private endpoints. Each board restarts rank at 1, computes statistical groups independently, and compares only against a deployment on the same board. Below-gate lanes stay unranked in a single table.</p><p>Local numeric precision is shown per report from run notes in <a href="${REPO_URL}/blob/main/eval/RESULTS.md">RESULTS.md</a>; missing precision is not inferred. Inkling's expert weight formats (NVFP4/MXFP8) come from its linked <a href="https://github.com/MiaAI-Lab/Inkling-2-Mini-DGX-Spark-TensorFold/blob/9e3cf20b76e0140bebbbe6ed13f6e3a00e881f12/README.md#L26">TensorFold checkpoint spec</a>, not a per-run measurement.</p><h3>Anchored recall</h3><p>A defect counts only when the finding matches the expected behavior and the expected file. To qualify, a reviewer must catch at least 20 of 21 Tier-1 cases across the three draws, with at least two hits on every Tier-1 fixture.</p><h3>False positives and noise</h3><p>Clean fixtures measure whether a reviewer blocks a change that should pass. Positive-fixture noise counts unrelated blocking findings on buggy changes. An average above ${MAX_MEAN_NOISE_PER_POSITIVE} per positive review disqualifies a model.</p><h3>Integrity</h3><p>Every published lane includes sealed holdouts, a disposable HOME, a planted canary, full-transcript scanning, and post-run repository mutation checks. Harness, provider, and route labels are operator-attested report metadata. Provider failures are operational failures.</p><h3>Reproduce</h3><p>Read the <a href="${REPO_URL}/blob/main/eval/RESULTS.md">chronological experiment record</a>, inspect each raw report, or run the <a href="${REPO_URL}/tree/main/eval">evaluation harness</a>.</p></div></div></section></main>
 <footer class="shell"><a href="#top">Back to top ↑</a><span><a href="${REPO_URL}">Use Needlefish</a> · <a href="${REPO_URL}/blob/main/LICENSE">MIT License</a></span></footer>
 ${data ? `<script type="application/json" id="observations">${data}</script>
 <script src="./explore.js" defer></script>` : ""}

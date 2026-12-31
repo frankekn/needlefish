@@ -161,6 +161,175 @@ test("explorer aligns draws by case and draw number without publishing sealed me
   assert.equal(observations(renderSite(manifest, reversed, catalog)), payload);
 });
 
+test("renderSite splits mixed cloud and local deployments into independent ranked boards", () => {
+  const tierOneIds = Object.keys(report.fixtureTiers ?? {}).filter(
+    (id) => report.fixtureTiers?.[id] === 1,
+  );
+  const missed = report.results.find((result) => result.fixtureId === tierOneIds[0]);
+  assert.ok(missed);
+  const results = report.results.map((result) =>
+    report.fixtureTiers?.[result.fixtureId] === 1
+      ? { ...result, score: { ...result.score, recall: result !== missed } }
+      : result,
+  );
+  const next = { ...report, results };
+  const qualifiedBase = {
+    ...next,
+    aggregates: {
+      ...next.aggregates,
+      recall: displayedMetrics(next).recall,
+      recallByTier: { ...next.aggregates.recallByTier, t1: tierRecall(next, 1) },
+    },
+  };
+  assert.equal(tierOneInterimGate(qualifiedBase).passed, true);
+  const entries = [
+    { name: "Cloud One", route: "ChatGPT", model: "local-named-model" },
+    {
+      name: "Local DGX",
+      route: "Local DGX Spark tinygrad NVFP4 + Batched MTP(K=2) through private managed proxy",
+      model: "cloud-named-model",
+    },
+    { name: "Cloud Two", route: "Codex subscription", model: "mixed-cloud-two" },
+    {
+      name: "Local RX",
+      route: "Local 4x RX 9070 XT pure tinygrad AM (INT4, B=4 262K Hybrid FP16+FP32-RoPE KV, DFly 2.1)",
+      model: "mixed-local-rx",
+    },
+    { name: "Cloud Three", route: "Grok subscription", model: "mixed-cloud-three" },
+    {
+      name: "Local Spark",
+      route: "Local DGX Spark TensorFold through private managed proxy",
+      model: "mixed-local-spark",
+    },
+  ] as const;
+  const configs: LaneConfig[] = entries.map(({ name, model }, index) => ({
+    report: `results/mixed-${index}.json`,
+    name,
+    runner: qualifiedBase.runner,
+    model,
+    effort: qualifiedBase.effort ?? "test-effort",
+    status: index === 0 ? "Deployed" : "Candidate",
+  }));
+  const mixed: Lane[] = configs.map((config, index) => ({
+    config,
+    report: {
+      ...qualifiedBase,
+      model: config.model,
+      route: entries[index].route,
+      reproductionCommand: `node --import tsx eval/run.ts --runner codex --report eval/reports/${path.basename(config.report)}`,
+    },
+  }));
+  const baseManifest = setup().manifest;
+  const manifest: LeaderboardManifest = {
+    ...baseManifest,
+    baseline: configs[0].report,
+    lanes: configs,
+  };
+  const html = renderSite(manifest, mixed, canonical);
+  const localStart = html.indexOf('id="local"');
+  const cloudStart = html.indexOf('id="cloud"');
+  const battleStart = html.indexOf('<section id="battle"');
+  assert.ok(localStart > 0 && cloudStart > localStart && battleStart > cloudStart);
+  const localHtml = html.slice(localStart, cloudStart);
+  const cloudHtml = html.slice(cloudStart, battleStart);
+  assert.match(html, /<h3 id="local-heading">Local deployment<\/h3>/);
+  assert.match(html, /<h3 id="cloud-heading">Cloud deployment<\/h3>/);
+  assert.ok(html.indexOf('href="#local"') < localStart);
+  assert.ok(html.indexOf('href="#cloud"') < localStart);
+  const ranks = (section: string) =>
+    [...section.matchAll(/<td class="rank">([^<]+)<\/td>/g)].map((match) => match[1]);
+  const groups = (section: string) =>
+    [...section.matchAll(/<td class="group">([^<]+)<\/td>/g)].map((match) => match[1]);
+  assert.deepEqual(ranks(localHtml), ["1", "2", "3"]);
+  assert.deepEqual(ranks(cloudHtml), ["1", "2", "3"]);
+  assert.deepEqual(groups(localHtml), ["A", "A", "A"]);
+  assert.deepEqual(groups(cloudHtml), ["A", "A", "A"]);
+  assert.match(localHtml, /Local DGX/);
+  assert.match(localHtml, /Local RX/);
+  assert.match(localHtml, /Local Spark/);
+  assert.doesNotMatch(localHtml, /Cloud One|Cloud Two|Cloud Three/);
+  assert.match(cloudHtml, /Cloud One/);
+  assert.match(cloudHtml, /Cloud Two/);
+  assert.match(cloudHtml, /Cloud Three/);
+  assert.doesNotMatch(cloudHtml, /Local DGX|Local RX|Local Spark/);
+  assert.equal(html.match(/<code class="hardware">DGX Spark<\/code>/g)?.length, 2);
+  assert.equal(html.match(/<code class="hardware">4× RX 9070 XT<\/code>/g)?.length, 1);
+  assert.match(localHtml, /class="hardware"/);
+  assert.doesNotMatch(cloudHtml, /class="hardware"/);
+  const controls = [...html.matchAll(/<summary aria-controls="([^"]+)">/g)].map((match) => match[1]);
+  assert.equal(controls.length, mixed.length);
+  assert.equal(new Set(controls).size, mixed.length);
+  for (const id of controls) {
+    assert.equal(html.match(new RegExp(`<tr class="evidence" id="${id}">`, "g"))?.length, 1);
+  }
+  const localControls = [...localHtml.matchAll(/aria-controls="([^"]+)"/g)].map((match) => match[1]);
+  const cloudControls = [...cloudHtml.matchAll(/aria-controls="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(localControls.length, 3);
+  assert.equal(cloudControls.length, 3);
+  assert.ok(localControls.every((id) => !cloudControls.includes(id)));
+  const payload = JSON.parse(observations(html)) as {
+    models: readonly { readonly name: string; readonly evidence: string }[];
+  };
+  assert.deepEqual(payload.models.map(({ name }) => name), entries.map(({ name }) => name));
+  for (const { evidence } of payload.models) assert.ok(controls.includes(evidence));
+  assert.equal(html.match(/class="plot"/g)?.length, 2);
+  assert.equal(html.match(/id="graph" name="view"/g)?.length, 1);
+  assert.match(localHtml, /class="plot"/);
+  assert.match(cloudHtml, /class="plot"/);
+  assert.doesNotMatch(localHtml, /Compare with Cloud One|--baseline|deployed run from/);
+  assert.match(cloudHtml, /Compare with Cloud One \(deployed\)/);
+  assert.equal(localHtml.match(/class="track"/g)?.length, 3);
+  assert.equal(cloudHtml.match(/class="track"/g)?.length, 3);
+  assert.doesNotMatch(html, /class="precision"|Checkpoint NVFP4|Weights NVFP4|Weights INT4/);
+  const reportPaths = [
+    "results/2026-11-27-public87-inkling-2-mini-high-x3.json",
+    "results/2026-12-05-public87-qwen4-35b-a3b-high-x3.json",
+    "results/2026-12-31-public87-hy4.1-flash-int4-high-x3.json",
+  ] as const;
+  const precisions = [
+    "Checkpoint NVFP4/MXFP8 · KV FP8",
+    "Weights NVFP4/MXFP8 · KV FP16",
+    "Weights INT4 · KV FP16 latent + FP32 RoPE",
+  ] as const;
+  const localIndexes = [5, 1, 3];
+  const precisionConfigs = configs.map((config, index) => {
+    const localIndex = localIndexes.indexOf(index);
+    return localIndex >= 0 ? { ...config, report: reportPaths[localIndex] } : config;
+  });
+  const precisionLanes = mixed.map((lane, index) => ({
+    ...lane,
+    config: precisionConfigs[index],
+    report: { ...lane.report, reproductionCommand: `node --import tsx eval/run.ts --runner codex --report eval/reports/${path.basename(precisionConfigs[index].report)}` },
+  }));
+  const precisionHtml = renderSite({ ...manifest, baseline: precisionConfigs[0].report, lanes: precisionConfigs }, precisionLanes, canonical);
+  const precisionLocalStart = precisionHtml.indexOf('id="local"');
+  const precisionCloudStart = precisionHtml.indexOf('id="cloud"');
+  const precisionBattleStart = precisionHtml.indexOf('<section id="battle"');
+  const precisionLocal = precisionHtml.slice(precisionLocalStart, precisionCloudStart);
+  const precisionCloud = precisionHtml.slice(precisionCloudStart, precisionBattleStart);
+  for (const precision of precisions) {
+    assert.equal(precisionLocal.split(`<code class="precision">${precision}</code>`).length - 1, 1);
+    assert.equal(precisionLocal.split(`<small>${qualifiedBase.effort ?? "test-effort"} · ${precision}</small>`).length - 1, 1);
+    assert.ok(!precisionCloud.includes(precision));
+  }
+  assert.equal(precisionLocal.match(/class="precision"/g)?.length, precisions.length);
+  assert.ok(precisionHtml.includes('/blob/main/eval/RESULTS.md'));
+  assert.match(precisionHtml, /TensorFold checkpoint spec/);
+});
+
+test("chart draws a cloud and a local board once three lanes exist", () => {
+  const { manifest, lanes } = setup();
+  const cloud = lanes.map(lane => ({ ...lane, report: { ...lane.report, route: "Test subscription" } }));
+  assert.equal(renderSite(manifest, cloud, canonical).match(/class="plot"/g)?.length, 1);
+  const mixed = lanes.slice(0, 2).map(lane => ({ ...lane })).concat({
+    ...lanes[2],
+    report: { ...lanes[2].report, route: "Local DGX Spark through private managed proxy" },
+  });
+  const mixedHtml = renderSite(manifest, mixed, canonical);
+  assert.equal(mixedHtml.match(/class="plot"/g)?.length, 2);
+  assert.equal(mixedHtml.match(/class="track"/g)?.length, 3);
+});
+
 test("chart comparison requires a scored deployment and treats equal scores as zero", () => {
   const { manifest, lanes } = setup();
   const html = renderSite(manifest, lanes, canonical);
